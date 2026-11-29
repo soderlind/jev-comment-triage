@@ -4,7 +4,7 @@
  * Description: Uses AI Provider for Jev to judge pending comments, and bbPress topics and replies, for relevance, spam, and abuse, and acts only on confident answers.
  * Requires Plugins: ai-provider-for-jev
  * Requires PHP: 8.3
- * Version: 2.4.0
+ * Version: 2.4.1
  * License: GPL-2.0-or-later
  * Text Domain: jev-comment-triage
  * Domain Path: /languages
@@ -27,7 +27,9 @@ const BASE_META     = '_jct_base';
 const EVENT         = 'jct_drain';
 const INTERVAL      = 'jct_minute';
 const MAX_ATTEMPTS  = 3;
-const LOCK_KEY      = 'jct_draining';
+const LOCK_KEY      = 'jct_drain_lock';
+const LOCK_TTL      = 600;
+const LOCK_MARGIN   = 180;
 
 const SCHEMA_VERSION = 2;
 
@@ -95,3 +97,9 @@ add_filter( 'manage_edit-comments_columns', __NAMESPACE__ . '\\add_column' );
 add_action( 'manage_comments_custom_column', __NAMESPACE__ . '\\render_column', 10, 2 );
 add_action( 'admin_init', __NAMESPACE__ . '\\register_privacy_content' );
 add_action( 'admin_notices', __NAMESPACE__ . '\\cron_notice' );
+add_filter( 'comment_row_actions', __NAMESPACE__ . '\\comment_retry_action', 10, 2 );
+add_filter( 'bulk_actions-edit-comments', __NAMESPACE__ . '\\add_retry_bulk_action' );
+add_filter( 'handle_bulk_actions-edit-comments', __NAMESPACE__ . '\\bulk_retry_comments', 10, 3 );
+add_action( 'admin_post_jct_retry', __NAMESPACE__ . '\\handle_retry' );
+add_action( 'admin_notices', __NAMESPACE__ . '\\retry_notice' );
+add_filter( 'removable_query_args', __NAMESPACE__ . '\\removable_query_args' );

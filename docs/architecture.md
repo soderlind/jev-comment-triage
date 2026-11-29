@@ -84,7 +84,7 @@ Implementations live in focused files under `includes/`.
 | Processor | `includes/processor.php` | Batches triage items (comments, topics, replies) by context, applies rules/cache, records retries, persists assessments, and changes status | `process_items()`, `process_comments()` |
 | bbPress integration | `includes/bbpress.php` | Holds and requeues new and edited topics and replies, selects queued forum posts, and applies decisions with bbPress moderation functions | `register_bbpress()`, `forum_queue()`, `finalize_forum_post()` |
 | Spam cache | `includes/spam-cache.php` | Keys confident spam verdicts and atomically records network-wide counters | Cache helper functions |
-| Administration | `includes/admin.php` | Displays results and registers privacy and cron notices | WordPress admin callbacks |
+| Administration | `includes/admin.php` | Displays results, offers Retry Jev for failed items, and registers privacy, cron, and retry notices | WordPress admin callbacks |
 | Cleanup | `uninstall.php` | Removes schedules, transients, options, and plugin-owned metadata | WordPress uninstall entry point |
 
 The plugin has one production entry point. Most modules preserve the existing
@@ -223,7 +223,12 @@ reinstall never reuses them.
 
 `_jct_attempts` records failed assessment attempts. The plugin stops automatic
 processing after three failures by removing `_jct_pending`, leaving the comment
-held for a moderator.
+held for a moderator. The Jev column then reads *Jev failed after 3 attempts*.
+A moderator (`moderate_comments`, or bbPress `moderate` for topics and replies)
+can choose **Retry Jev** as a row or bulk action on the Comments, Topics, and
+Replies screens. It is offered only while the provider is configured and the
+item is still held; it calls `queue_item()` with the stored base, which clears
+the attempt count and queues the item again.
 
 ### Lifecycle
 
@@ -235,7 +240,7 @@ held for a moderator.
 | Approved | Status `approve`; `_jev_triage` with `source` `jev` exists; pending/base removed | Managed by WordPress or a moderator |
 | Spam | Status `spam`; `_jev_triage` exists; pending/base removed | Managed by WordPress or a moderator |
 | Moderation queue | Status `hold`; `_jev_triage` exists; pending/base removed | Managed by a moderator |
-| Abandoned hold | Status `hold`; pending removed after the third failure; no result metadata | Managed by a moderator |
+| Abandoned hold | Status `hold`; pending removed after the third failure; no result metadata | Deferred (Retry Jev), or managed by a moderator |
 
 The current implementation retains `_jct_attempts` after later success and
 retains `_jct_base` and `_jct_attempts` after abandonment. Uninstall removes all
@@ -273,9 +278,9 @@ and comment content. It is not a persistent idempotency key.
 
 Trigger: the recurring or immediate `jct_drain` WP-Cron event.
 
-1. `drain()` exits when the provider is unavailable or the `jct_draining`
-   transient already exists.
-2. It sets a ten-minute lock transient and selects up to `jct_batch_size`
+1. `drain()` exits when the provider is unavailable or `acquire_lock()` finds
+   the `jct_drain_lock` option row held by another drain.
+2. It takes a ten-minute lock and selects up to `jct_batch_size`
    comments and up to as many bbPress topics and replies, merges them oldest
    first, and keeps the first `jct_batch_size` (default 20).
 3. The queries include only held comments, or pending topics and replies, that
@@ -331,7 +336,10 @@ Trigger: the recurring or immediate `jct_drain` WP-Cron event.
   `_jct_attempts` and sets `_jct_pending` and `_jct_base`.
 - **Edit base.** `retriage_base()` uses the status before the edit, so an edit
   cannot publish a held item. An item that is still queued (pending and not yet
-  assessed) keeps its stored base.
+  assessed) keeps its stored base. For forum posts the status before the edit
+  is the incoming `post_status`: bbPress's edit handlers start from the post's
+  current status and only let users who can `moderate` change it, and those
+  users are not triaged (AC-11).
 - **bbPress topics and replies.** `register_bbpress()` runs on
   `plugins_loaded` and only when bbPress is loaded. New posts are held on
   `bbp_new_{topic,reply}_pre_insert` at `PHP_INT_MAX`, after Akismet and
@@ -344,7 +352,7 @@ Trigger: the recurring or immediate `jct_drain` WP-Cron event.
   matching after-save action within one request.
 12. `record_cache_stats()` adds this run's cache counters to the
     network-wide counters with one atomic SQL increment each, and a `finally`
-    block removes the lock.
+    block releases the lock if this drain still holds it.
 
 ## Boundaries and constraints
 
@@ -398,14 +406,34 @@ and no database transaction spanning metadata writes and status changes.
 
 ### Concurrency and idempotency
 
-The `jct_draining` transient is a best-effort process lock with a ten-minute
-lease. The check and set are separate operations, so it is not an atomic lock.
+The drain lock is the `jct_drain_lock` row in the site's options table, written
+with direct queries so no object cache can hide it. Its value is
+`expiry:token`, with a ten-minute lease.
+
+- `acquire_lock()` creates the row with `INSERT IGNORE`, so the database lets
+  only one request take a free lock. An expired lock is taken over with
+  `UPDATE … WHERE option_value = <value just read>`, a compare-and-swap that
+  only one request can win.
+- `release_lock()` deletes the row only if it still holds this drain's value,
+  so a drain never removes a lock another drain has taken over.
+- `process_items()` starts no new chunk within three minutes of the lease
+  ending (`LOCK_MARGIN`); unreached items stay queued for the next drain. A
+  single chunk, including request splitting, must finish within that margin
+  for the lock to stay exclusive.
+
 The drain query excludes comments with `_jev_triage`, and metadata writes use
 unique insertion where applicable, but assessment persistence, marker deletion,
 and status changes are not transactional. Changes must not assume exactly-once
-processing. With batching, an overlapping drain repeats a whole request rather
-than one comment; `enqueue()`'s `spawn_cron()` loopback is a real source of a
-second drain process.
+processing; for example, a drain that dies without releasing the lock blocks
+others until the lease ends. `enqueue()`'s `spawn_cron()` loopback is a real
+source of a second drain process, which the lock turns away.
+
+After Jev answers, `is_stale()` re-reads each item and drops the answer (no
+decision, no retry count) unless the item is still held or pending, still has
+`_jct_pending`, has no `_jev_triage`, and has unchanged text. This keeps a late
+answer from overriding a moderator's status change, an edit, or an overlapping
+drain's decision. The check and the write are still separate steps, so a change
+in the short gap between them can still be overwritten.
 
 ### Trust and privacy
 
@@ -473,6 +501,7 @@ constants needed to load the production entry point.
 | `tests/Unit/DeferTest.php` | Eligibility, deferral, and preservation of WordPress decisions |
 | `tests/Unit/LogicTest.php` | Link and word counting, cache-key sensitivity to every spam-visible field and to salt rotation, decision policy, threshold merging, and trusted-user checks |
 | `tests/Unit/ProcessCommentTest.php` | Request shape, outcomes per judgment, per-post batching and chunking, per-comment retries, isolation of a comment that gets a request rejected, no splitting on outages or configuration errors, atomic counter SQL, spam cache (store, shadow, enabled), the short-comment rule, and the admin column text |
+| `tests/Unit/RetryTest.php` | The failed-state column text, when Retry Jev is offered, bulk retry, and the retry handler's nonce and capability checks |
 
 The tests are unit-level simulations. They do not verify real WP-Cron scheduling,
 transient races, WordPress database behavior, provider HTTP behavior, or
@@ -545,8 +574,8 @@ both engines.
 - A reply posted while its topic is held by Jev is forced pending by bbPress,
   so its base is hold and it stays held even if the topic is later approved.
 
-- The transient lock is not atomic; overlapping drains remain possible under a
-  race or after a lock expires during a long batch.
+- Only one drain runs per site at a time, unless a single chunk outlasts the
+  three-minute margin before the ten-minute lock lease ends.
 - Metadata and status updates are not transactional, and write results are not
   checked. A partial write can leave a comment outside the expected lifecycle.
 - Retry/base metadata are retained after abandonment, and retry metadata is

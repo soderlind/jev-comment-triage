@@ -66,8 +66,9 @@ function comment_item( \WP_Comment $comment ): array {
  *
  * @param array<int, array<string, mixed>> $items      Triage items.
  * @param Assessment|null                  $assessment Assessment module.
+ * @param int                              $deadline   Unix time after which no new chunk starts; 0 for none.
  */
-function process_items( array $items, ?Assessment $assessment = null ): void {
+function process_items( array $items, ?Assessment $assessment = null, int $deadline = 0 ): void {
 	$assessment ??= new Assessment(
 		static fn( array $state, array $questions ) => \AiProviderForJev\evaluate( $state, $questions )
 	);
@@ -92,6 +93,9 @@ function process_items( array $items, ?Assessment $assessment = null ): void {
 		];
 
 		foreach ( array_chunk( $group, $per_request ) as $chunk ) {
+			if ( $deadline > 0 && time() >= $deadline ) {
+				break 2;
+			}
 			process_chunk( $postdata, $chunk, $stats, $assessment );
 		}
 	}
@@ -203,10 +207,12 @@ function process_chunk( array $postdata, array $chunk, array &$stats, Assessment
 }
 
 /**
- * Whether an item was edited or deleted after it was read for assessment.
+ * Whether an item left the queue after it was read for assessment.
  *
- * An edit while Jev is answering queues the item again with fresh markers, so
- * the old answer must neither decide the new text nor use up its retries.
+ * While Jev is answering, the item may be edited (queued again with fresh
+ * markers), deleted, moderated by a person, or decided by an overlapping drain.
+ * In each case the old answer must neither change the item nor use up its
+ * retries.
  *
  * @param array<string, mixed> $item Triage item as it was sent to Jev.
  */
@@ -214,16 +220,29 @@ function is_stale( array $item ): bool {
 	$id = (int) $item['id'];
 
 	if ( 'comment' === $item['type'] ) {
+		// clean_comment_cache() keeps comment meta, which process_chunk() primed before the Jev call.
 		clean_comment_cache( $id );
+		wp_cache_delete( $id, 'comment_meta' );
 		$current = get_comment( $id );
-		$fresh   = $current instanceof \WP_Comment ? comment_item( $current ) : null;
+		if ( ! $current instanceof \WP_Comment ) {
+			return true;
+		}
+		$held  = '0' === (string) $current->comment_approved;
+		$fresh = comment_item( $current );
 	} else {
 		clean_post_cache( $id );
 		$current = get_post( $id );
-		$fresh   = $current instanceof \WP_Post ? forum_item( $current ) : null;
+		if ( ! $current instanceof \WP_Post || ! bbpress_active() ) {
+			return true;
+		}
+		$held  = bbp_get_pending_status_id() === $current->post_status;
+		$fresh = forum_item( $current );
 	}
 
-	return null === $fresh || $fresh['commentdata']['comment_content'] !== $item['commentdata']['comment_content'];
+	return ! $held
+		|| empty( item_meta( $item, PENDING_META ) )
+		|| ! empty( item_meta( $item, META_KEY ) )
+		|| $fresh['commentdata']['comment_content'] !== $item['commentdata']['comment_content'];
 }
 
 /**

@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-11-29
+
+### Added
+
+- When Jev fails on an item three times, the Jev column on the Comments,
+  Topics, and Replies screens says *Jev failed after 3 attempts* instead of
+  `—`. Moderators can send such held items back to Jev with a **Retry Jev** row
+  action or bulk action. Both are hidden while Jev is not configured.
+- Acceptance test AC-11: editing a held bbPress reply keeps it pending and
+  queues it with a hold base, so the edit cannot publish it.
+- Acceptance test AC-12: Retry Jev from a row and in bulk, and hidden without
+  a provider.
+
+### Changed
+
+- The drain lock is now atomic. It is an option row taken with `INSERT IGNORE`
+  and, once expired, taken over with a compare-and-swap `UPDATE`, so only one
+  drain runs per site at a time. It replaces the `jct_draining` transient,
+  whose separate check and set let two drains call Jev for the same items. A
+  drain starts no new chunk within three minutes of its ten-minute lease
+  ending, so a long batch cannot outlive its lock.
+
+### Fixed
+
+- A Jev answer that arrives after a moderator approved, spammed, trashed, or
+  published the item is discarded instead of overriding that decision. The
+  same applies when the item left the queue or was already decided by an
+  overlapping drain. A discarded answer no longer counts as a failed attempt.
+  For comments, the check first drops the cached comment meta, because
+  `clean_comment_cache()` does not clear it.
+
 ## [2.4.0] - 2026-11-28
 
 ### Added
@@ -203,6 +234,7 @@ All notable changes to this project are documented here. The format is based on
 - Initial release: synchronous spam + toxicity triage on `pre_comment_approved`,
   scores stored as comment meta, and a "Jev" column on the admin Comments screen.
 
+[2.4.1]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.1
 [2.4.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.0
 [2.3.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.3.0
 [2.2.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.2.0

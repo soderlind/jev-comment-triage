@@ -7,7 +7,7 @@ export default defineConfig( {
 	globalSetup: './tests/acceptance/support/global-setup.ts',
 	globalTeardown: './tests/acceptance/support/global-teardown.ts',
 	outputDir: './test-results',
-	// The drain lock is not atomic, and every test talks to one shared site.
+	// Every test talks to one shared site and its single drain queue.
 	fullyParallel: false,
 	workers: 1,
 	retries: 0,

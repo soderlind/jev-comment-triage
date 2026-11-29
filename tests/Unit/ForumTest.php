@@ -13,6 +13,7 @@ use function Soderlind\Plugin\JevCommentTriage\finalize_forum_post;
 use function Soderlind\Plugin\JevCommentTriage\forum_item;
 use function Soderlind\Plugin\JevCommentTriage\hold_edited_forum_post;
 use function Soderlind\Plugin\JevCommentTriage\hold_new_forum_post;
+use function Soderlind\Plugin\JevCommentTriage\process_items;
 use function Soderlind\Plugin\JevCommentTriage\queue_edited_forum_post;
 use function Soderlind\Plugin\JevCommentTriage\queue_new_forum_post;
 
@@ -179,6 +180,47 @@ it(
 		expect( $item['context'] )->toBe( 3 )
 			->and( $item['commentdata']['comment_content'] )->toBe( "Title\n\nBody" );
 	}
+);
+
+it(
+	'counts a failure only while the forum post is still held',
+	function ( string $status_after, int $attempts ): void {
+		$topic          = [
+			'ID'           => 10,
+			'post_type'    => 'topic',
+			'post_status'  => 'pending',
+			'post_title'   => 'Title',
+			'post_content' => 'Body',
+			'post_parent'  => 3,
+		];
+		$posts          = [ 10 => new WP_Post( $topic ) ];
+		$this->meta[10] = [ '_jct_pending' => 1 ];
+		Functions\when( 'clean_post_cache' )->justReturn( null );
+		Functions\when( 'get_site_option' )->justReturn( 'test-salt' );
+		Functions\when( 'get_site_transient' )->justReturn( false );
+		Functions\when( 'add_option' )->justReturn( true );
+		Functions\when( 'get_post' )->alias(
+			static function ( $id ) use ( &$posts ): WP_Post {
+				return $posts[ $id ] ?? new WP_Post();
+			}
+		);
+		Functions\when( 'AiProviderForJev\\evaluate' )->alias(
+			static function () use ( &$posts, $topic, $status_after ): WP_Error {
+				// A moderator may publish the topic while Jev is answering.
+				$posts[10] = new WP_Post( [ 'post_status' => $status_after ] + $topic );
+				return new WP_Error( 'jev_api_error', 'boom' );
+			}
+		);
+
+		process_items( [ forum_item( $posts[10] ) ] );
+
+		expect( (int) ( $this->meta[10]['_jct_attempts'] ?? 0 ) )->toBe( $attempts );
+	}
+)->with(
+	[
+		'still pending'          => [ 'pending', 1 ],
+		'published by moderator' => [ 'publish', 0 ],
+	]
 );
 
 it(
