@@ -35,6 +35,7 @@ with the criterion ID it proves. Change this file first if a criterion changes.
 | AC-08 | Forum moderator | A published topic by a subscriber. | The moderator replies, and then edits the subscriber's topic. | The reply is published immediately with no Jev result (`—`). The edited topic stays published and is not queued. | `includes/bbpress.php:73`, `includes/bbpress.php:101`, `includes/bbpress.php:154` |
 | AC-09 | Admin | Comments, topics, and replies that Jev has judged. | The admin opens the Comments, Topics, and Replies screens. | Each screen has a Jev column that shows the decision for that item. | `includes/admin.php:17`, `includes/admin.php:48`, `includes/bbpress.php:44`, `includes/bbpress.php:345` |
 | AC-10 | Subscriber | The provider is not configured (API key hidden). | The subscriber creates a topic. | The topic is published immediately and never queued. | `includes/core.php:22`, `includes/bbpress.php:101` |
+| AC-11 | Subscriber | A reply by the subscriber that Jev held (pending, with a hold result). | The subscriber edits it into on-topic text on the front end. | The reply stays pending and is queued with base `0`. After the drain it has a new Jev result and is still pending. | `includes/bbpress.php:154`, `includes/bbpress.php:178`, `includes/intake.php:187` |
 
 ## Out of scope
 

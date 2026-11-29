@@ -124,7 +124,9 @@ held comment can never publish it.
 Edits by users who can `moderate_comments`, edits that leave the text
 unchanged, and spam or trashed comments are not sent to Jev again. If Jev
 answers for an old version of a comment that was edited or deleted while the
-request was in flight, the plugin discards that answer.
+request was in flight, the plugin discards that answer. It also discards the
+answer if a moderator approved, spammed, or trashed the comment in the
+meantime, so a late answer never overrides a person's decision.
 
 ### 7. Triage bbPress topics and replies
 

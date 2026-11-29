@@ -16,12 +16,13 @@ use function Soderlind\Plugin\JevCommentTriage\process_comments;
 /**
  * Build a WP_Comment stand-in.
  */
-function make_comment( string $content, int $id = 10, int $post_id = 20 ): WP_Comment {
+function make_comment( string $content, int $id = 10, int $post_id = 20, string $approved = '0' ): WP_Comment {
 	$comment = new WP_Comment(
 		[
-			'comment_ID'      => $id,
-			'comment_post_ID' => $post_id,
-			'comment_content' => $content,
+			'comment_ID'       => $id,
+			'comment_post_ID'  => $post_id,
+			'comment_content'  => $content,
+			'comment_approved' => $approved,
 		]
 	);
 
@@ -68,11 +69,18 @@ function stub_evaluate( string $relevance, float $confidence, float $spam = 0.02
 }
 
 /**
- * Stub the stored base decision ('1' = WordPress would approve, '0' = hold).
+ * Stub the stored base decision ('1' = WordPress would approve, '0' = hold) of a queued comment.
+ *
+ * Meta in $GLOBALS['jct_test_meta'][ id ][ key ] overrides the stub, so a test can
+ * change a comment's markers while Jev is answering.
  */
 function stub_base( string $base ): void {
 	Functions\when( 'get_comment_meta' )->alias(
-		static fn( $id, $key, $single = true ) => \Soderlind\Plugin\JevCommentTriage\BASE_META === $key ? $base : ''
+		static fn( $id, $key, $single = true ) => $GLOBALS['jct_test_meta'][ (int) $id ][ $key ] ?? match ( $key ) {
+			\Soderlind\Plugin\JevCommentTriage\BASE_META    => $base,
+			\Soderlind\Plugin\JevCommentTriage\PENDING_META => 1,
+			default                                          => '',
+		}
 	);
 }
 
@@ -109,7 +117,7 @@ beforeEach(
 
 afterEach(
 	function (): void {
-		unset( $GLOBALS['wpdb'], $GLOBALS['jct_test_comments'] );
+		unset( $GLOBALS['wpdb'], $GLOBALS['jct_test_comments'], $GLOBALS['jct_test_meta'] );
 	}
 );
 
@@ -300,6 +308,50 @@ it(
 
 		process_comment( make_comment( 'The text Jev was asked about.' ) );
 	}
+);
+
+it(
+	'does not override a moderator who decided while Jev was answering',
+	function ( string $approved ): void {
+		stub_base( '1' );
+		Functions\when( 'AiProviderForJev\\evaluate' )->alias(
+			static function () use ( $approved ): array {
+				make_comment( 'The text Jev was asked about.', 10, 20, $approved );
+				return [ 'answers' => answers_for( 'c0_', 'on_topic', 0.95, 0.99 ) ];
+			}
+		);
+		Functions\expect( 'add_comment_meta' )->never();
+		Functions\expect( 'wp_set_comment_status' )->never();
+
+		process_comment( make_comment( 'The text Jev was asked about.' ) );
+	}
+)->with(
+	[
+		'approved' => '1',
+		'spam'     => 'spam',
+		'trash'    => 'trash',
+	]
+);
+
+it(
+	'discards a result for a comment that left the queue while Jev was answering',
+	function ( string $key, $value ): void {
+		stub_base( '1' );
+		Functions\when( 'AiProviderForJev\\evaluate' )->alias(
+			static function () use ( $key, $value ): WP_Error {
+				$GLOBALS['jct_test_meta'][10][ $key ] = $value;
+				return new WP_Error( 'jev_api_error', 'boom' );
+			}
+		);
+		Functions\expect( 'update_comment_meta' )->never();
+
+		process_comment( make_comment( 'The text Jev was asked about.' ) );
+	}
+)->with(
+	[
+		'dequeued'               => [ \Soderlind\Plugin\JevCommentTriage\PENDING_META, '' ],
+		'decided by another run' => [ \Soderlind\Plugin\JevCommentTriage\META_KEY, [ 'decision' => '0' ] ],
+	]
 );
 
 describe(

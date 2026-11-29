@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- A Jev answer that arrives after a moderator approved, spammed, trashed, or
+  published the item is discarded instead of overriding that decision. The
+  same applies when the item left the queue or was already decided by an
+  overlapping drain. A discarded answer no longer counts as a failed attempt.
+
+### Added
+
+- Acceptance test AC-11: editing a held bbPress reply keeps it pending and
+  queues it with a hold base, so the edit cannot publish it.
+
 ## [2.4.0] - 2026-11-28
 
 ### Added

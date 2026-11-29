@@ -331,7 +331,10 @@ Trigger: the recurring or immediate `jct_drain` WP-Cron event.
   `_jct_attempts` and sets `_jct_pending` and `_jct_base`.
 - **Edit base.** `retriage_base()` uses the status before the edit, so an edit
   cannot publish a held item. An item that is still queued (pending and not yet
-  assessed) keeps its stored base.
+  assessed) keeps its stored base. For forum posts the status before the edit
+  is the incoming `post_status`: bbPress's edit handlers start from the post's
+  current status and only let users who can `moderate` change it, and those
+  users are not triaged (AC-11).
 - **bbPress topics and replies.** `register_bbpress()` runs on
   `plugins_loaded` and only when bbPress is loaded. New posts are held on
   `bbp_new_{topic,reply}_pre_insert` at `PHP_INT_MAX`, after Akismet and
@@ -406,6 +409,13 @@ and status changes are not transactional. Changes must not assume exactly-once
 processing. With batching, an overlapping drain repeats a whole request rather
 than one comment; `enqueue()`'s `spawn_cron()` loopback is a real source of a
 second drain process.
+
+After Jev answers, `is_stale()` re-reads each item and drops the answer (no
+decision, no retry count) unless the item is still held or pending, still has
+`_jct_pending`, has no `_jev_triage`, and has unchanged text. This keeps a late
+answer from overriding a moderator's status change, an edit, or an overlapping
+drain's decision. The check and the write are still separate steps, so a change
+in the short gap between them can still be overwritten.
 
 ### Trust and privacy
 

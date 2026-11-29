@@ -1,4 +1,4 @@
-import { drainUntilJudged, itemState } from '../support/wp';
+import { drainUntilJudged, itemState, php } from '../support/wp';
 import { ON_TOPIC_REPLY, ON_TOPIC_TOPIC_BODY, SEEDED_TOPIC_BODY, SPAM_TEXT } from '../support/state';
 import {
 	editUrl,
@@ -101,6 +101,32 @@ test.describe( 'Forum edits', () => {
 		await admin.goto( repliesScreen( 'pending', suite.forumId ) );
 		await expect( listRow( admin, title ) ).toBeVisible();
 		expect( itemState( 'reply', reply ).status ).toBe( 'pending' );
+	} );
+
+	test( 'AC-11 editing a held reply cannot publish it', async ( { as, suite } ) => {
+		const r = ref();
+		const title = `Choosing a hook priority (${ r })`;
+		const topic = seedTopic( suite.forumId, suite.users.moderator.id, title, tagged( SEEDED_TOPIC_BODY, r ) );
+		const reply = seedReply( suite.forumId, topic, suite.users.subscriber.id, `Reply To: ${ title }`, tagged( 'Can anyone recommend a plumber?', r ) );
+		// What triage leaves behind after Jev holds a reply.
+		php( `
+			bbp_unapprove_reply( ${ reply } );
+			update_post_meta( ${ reply }, META_KEY, [ 'version' => SCHEMA_VERSION, 'source' => 'jev', 'relevance' => [ 'choice' => 'off_topic', 'confidence' => 0.97 ], 'spam' => 0.01, 'abusive' => 0.0, 'link_count' => 0, 'decision' => '0' ] );
+		` );
+		expect( itemState( 'reply', reply ).status ).toBe( 'pending' );
+
+		const page = await as( 'subscriber' );
+		await page.goto( editUrl( 'reply', reply ) );
+		await forumContent( page, 'reply' ).fill( tagged( ON_TOPIC_REPLY, r ) );
+		await page.getByRole( 'button', { name: 'Submit' } ).click();
+		await page.waitForURL( ( url ) => ! url.pathname.endsWith( '/edit/' ) );
+
+		expect( itemState( 'reply', reply ) ).toMatchObject( { status: 'pending', queued: true } );
+		expect( php<string>( `return (string) get_post_meta( ${ reply }, BASE_META, true );` ) ).toBe( '0' );
+
+		const judged = drainUntilJudged( 'reply', reply );
+		expect( judged.jev ).toMatch( /on-topic/ );
+		expect( judged.status ).toBe( 'pending' );
 	} );
 
 	test( 'AC-08 a forum moderator is trusted for new replies and edits', async ( { as, suite } ) => {
