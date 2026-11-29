@@ -43,7 +43,12 @@ function register_bbpress(): void {
 		// bbPress replaces the column list at priority 10.
 		add_filter( "manage_{$post_type}_posts_columns", __NAMESPACE__ . '\\add_column', 20 );
 		add_action( "manage_{$post_type}_posts_custom_column", __NAMESPACE__ . '\\render_forum_column', 10, 2 );
+		add_filter( "bulk_actions-edit-{$post_type}", __NAMESPACE__ . '\\add_retry_bulk_action', 20 );
 	}
+	add_filter( 'handle_bulk_actions-edit-' . bbp_get_topic_post_type(), __NAMESPACE__ . '\\bulk_retry_topics', 10, 3 );
+	add_filter( 'handle_bulk_actions-edit-' . bbp_get_reply_post_type(), __NAMESPACE__ . '\\bulk_retry_replies', 10, 3 );
+	// bbPress rewrites topic and reply row actions at priority 10.
+	add_filter( 'post_row_actions', __NAMESPACE__ . '\\forum_retry_action', 20, 2 );
 }
 
 /**
@@ -350,6 +355,14 @@ function render_forum_column( $column, $post_id ): void {
 		return;
 	}
 
-	$data = get_post_meta( (int) $post_id, META_KEY, true );
-	echo esc_html( is_array( $data ) ? column_text( $data ) : '—' );
+	$post_id = (int) $post_id;
+	$data    = get_post_meta( $post_id, META_KEY, true );
+	echo esc_html(
+		is_array( $data ) ? column_text( $data ) : empty_column_text(
+			[
+				'type' => forum_kind( (string) get_post_type( $post_id ) ),
+				'id'   => $post_id,
+			]
+		)
+	);
 }

@@ -54,7 +54,9 @@ dataset, Jev caught 52 and Akismet caught 2. See the [benchmark](#benchmark).
    publishing past the site's own moderation policy**.
 4. **Self-healing** — a comment whose answer is malformed keeps its pending
    marker and is retried on the next tick; after 3 attempts it is left held for
-   a human. If Jev rejects a request body (HTTP 413 or 422, for example because
+   a human. The Jev column then shows *Jev failed after 3 attempts*, and a
+   moderator can send it back to Jev with the **Retry Jev** row or bulk action
+   (hidden while Jev is not configured). If Jev rejects a request body (HTTP 413 or 422, for example because
    one comment is too large), the request is split in half and retried until
    the offending comment is isolated, so the others are still judged. Outages,
    timeouts, auth or configuration errors, and rate limits leave the whole

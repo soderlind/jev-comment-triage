@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- When Jev fails on an item three times, the Jev column on the Comments,
+  Topics, and Replies screens says *Jev failed after 3 attempts* instead of
+  `—`. Moderators can send such held items back to Jev with a **Retry Jev** row
+  action or bulk action. Both are hidden while Jev is not configured.
+- Acceptance test AC-11: editing a held bbPress reply keeps it pending and
+  queues it with a hold base, so the edit cannot publish it.
+- Acceptance test AC-12: Retry Jev from a row and in bulk, and hidden without
+  a provider.
+
 ### Changed
 
 - The drain lock is now atomic. It is an option row taken with `INSERT IGNORE`
@@ -21,11 +32,6 @@ All notable changes to this project are documented here. The format is based on
   published the item is discarded instead of overriding that decision. The
   same applies when the item left the queue or was already decided by an
   overlapping drain. A discarded answer no longer counts as a failed attempt.
-
-### Added
-
-- Acceptance test AC-11: editing a held bbPress reply keeps it pending and
-  queues it with a hold base, so the edit cannot publish it.
 
 ## [2.4.0] - 2026-11-28
 

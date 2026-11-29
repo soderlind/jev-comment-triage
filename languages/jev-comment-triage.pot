@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Jev Comment Triage 2.3.0\n"
+"Project-Id-Version: Jev Comment Triage 2.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jev-comment-triage\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-28T07:17:34+00:00\n"
+"POT-Creation-Date: 2026-11-29T09:37:03+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: jev-comment-triage\n"
@@ -28,55 +28,88 @@ msgstr ""
 msgid "Jev"
 msgstr ""
 
-#: includes/admin.php:50
+#. translators: %d: number of attempts.
+#: includes/admin.php:57
+#, php-format
+msgid "Jev failed after %d attempt"
+msgid_plural "Jev failed after %d attempts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/admin.php:173
+#: includes/admin.php:231
+msgid "Retry Jev"
+msgstr ""
+
+#: includes/admin.php:313
+msgid "Invalid item."
+msgstr ""
+
+#: includes/admin.php:319
+msgid "Sorry, you are not allowed to moderate this item."
+msgstr ""
+
+#: includes/admin.php:342
+msgid "Nothing was queued for Jev. Only held items that Jev failed on can be retried."
+msgstr ""
+
+#. translators: %d: number of queued items.
+#: includes/admin.php:344
+#, php-format
+msgid "%d item queued for Jev."
+msgid_plural "%d items queued for Jev."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/admin.php:372
 msgid "spam"
 msgstr ""
 
-#: includes/admin.php:51
+#: includes/admin.php:373
 msgid "approved"
 msgstr ""
 
-#: includes/admin.php:52
+#: includes/admin.php:374
 msgid "held"
 msgstr ""
 
-#: includes/admin.php:58
+#: includes/admin.php:380
 msgid "Earlier version"
 msgstr ""
 
-#: includes/admin.php:64
+#: includes/admin.php:386
 msgid "Too short to judge"
 msgstr ""
 
 #. translators: %s: spam probability, e.g. 0.99.
-#: includes/admin.php:70
+#: includes/admin.php:392
 #, php-format
 msgid "Known spam text (cached) · spam %s"
 msgstr ""
 
-#: includes/admin.php:76
+#: includes/admin.php:398
 msgid "on-topic"
 msgstr ""
 
-#: includes/admin.php:77
+#: includes/admin.php:399
 msgid "off-topic"
 msgstr ""
 
-#: includes/admin.php:78
+#: includes/admin.php:400
 msgid "unclear"
 msgstr ""
 
 #. translators: 1: relevance label, 2: relevance confidence, 3: spam probability, 4: abuse probability.
-#: includes/admin.php:84
+#: includes/admin.php:406
 #, php-format
 msgid "%1$s %2$s · spam %3$s · abuse %4$s"
 msgstr ""
 
-#: includes/admin.php:100
+#: includes/admin.php:422
 msgid "When you submit or edit a comment, forum topic, or forum reply, its text and the related post, forum, or topic content — and, unless the site disables it, your name, email address, and website — are sent to the TypeSafe (Jev) service to check it for relevance, spam, and abuse before it is published."
 msgstr ""
 
-#: includes/admin.php:119
+#: includes/admin.php:441
 msgid "Jev Comment Triage: WP-Cron is disabled (DISABLE_WP_CRON). Make sure a system cron runs wp-cron.php, or deferred comments and forum posts will not be triaged."
 msgstr ""
 

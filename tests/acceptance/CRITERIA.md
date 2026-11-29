@@ -36,6 +36,7 @@ with the criterion ID it proves. Change this file first if a criterion changes.
 | AC-09 | Admin | Comments, topics, and replies that Jev has judged. | The admin opens the Comments, Topics, and Replies screens. | Each screen has a Jev column that shows the decision for that item. | `includes/admin.php:17`, `includes/admin.php:48`, `includes/bbpress.php:44`, `includes/bbpress.php:345` |
 | AC-10 | Subscriber | The provider is not configured (API key hidden). | The subscriber creates a topic. | The topic is published immediately and never queued. | `includes/core.php:22`, `includes/bbpress.php:101` |
 | AC-11 | Subscriber | A reply by the subscriber that Jev held (pending, with a hold result). | The subscriber edits it into on-topic text on the front end. | The reply stays pending and is queued with base `0`. After the drain it has a new Jev result and is still pending. | `includes/bbpress.php:154`, `includes/bbpress.php:178`, `includes/intake.php:187` |
+| AC-12 | Admin | A held comment and a pending reply that Jev failed on three times (no result, no longer queued). | The admin clicks Retry Jev on the comment's row, and uses the Retry Jev bulk action on the reply. With the provider not configured, the admin opens the Comments screen. | Each row shows "Jev failed after 3 attempts". After Retry Jev the item is queued, and after the drain it has a Jev result. Without a provider, the row and bulk actions are hidden. | `includes/admin.php`, `includes/bbpress.php:44`, `includes/intake.php:201` |
 
 ## Out of scope
 

@@ -84,7 +84,7 @@ Implementations live in focused files under `includes/`.
 | Processor | `includes/processor.php` | Batches triage items (comments, topics, replies) by context, applies rules/cache, records retries, persists assessments, and changes status | `process_items()`, `process_comments()` |
 | bbPress integration | `includes/bbpress.php` | Holds and requeues new and edited topics and replies, selects queued forum posts, and applies decisions with bbPress moderation functions | `register_bbpress()`, `forum_queue()`, `finalize_forum_post()` |
 | Spam cache | `includes/spam-cache.php` | Keys confident spam verdicts and atomically records network-wide counters | Cache helper functions |
-| Administration | `includes/admin.php` | Displays results and registers privacy and cron notices | WordPress admin callbacks |
+| Administration | `includes/admin.php` | Displays results, offers Retry Jev for failed items, and registers privacy, cron, and retry notices | WordPress admin callbacks |
 | Cleanup | `uninstall.php` | Removes schedules, transients, options, and plugin-owned metadata | WordPress uninstall entry point |
 
 The plugin has one production entry point. Most modules preserve the existing
@@ -223,7 +223,12 @@ reinstall never reuses them.
 
 `_jct_attempts` records failed assessment attempts. The plugin stops automatic
 processing after three failures by removing `_jct_pending`, leaving the comment
-held for a moderator.
+held for a moderator. The Jev column then reads *Jev failed after 3 attempts*.
+A moderator (`moderate_comments`, or bbPress `moderate` for topics and replies)
+can choose **Retry Jev** as a row or bulk action on the Comments, Topics, and
+Replies screens. It is offered only while the provider is configured and the
+item is still held; it calls `queue_item()` with the stored base, which clears
+the attempt count and queues the item again.
 
 ### Lifecycle
 
@@ -235,7 +240,7 @@ held for a moderator.
 | Approved | Status `approve`; `_jev_triage` with `source` `jev` exists; pending/base removed | Managed by WordPress or a moderator |
 | Spam | Status `spam`; `_jev_triage` exists; pending/base removed | Managed by WordPress or a moderator |
 | Moderation queue | Status `hold`; `_jev_triage` exists; pending/base removed | Managed by a moderator |
-| Abandoned hold | Status `hold`; pending removed after the third failure; no result metadata | Managed by a moderator |
+| Abandoned hold | Status `hold`; pending removed after the third failure; no result metadata | Deferred (Retry Jev), or managed by a moderator |
 
 The current implementation retains `_jct_attempts` after later success and
 retains `_jct_base` and `_jct_attempts` after abandonment. Uninstall removes all
@@ -496,6 +501,7 @@ constants needed to load the production entry point.
 | `tests/Unit/DeferTest.php` | Eligibility, deferral, and preservation of WordPress decisions |
 | `tests/Unit/LogicTest.php` | Link and word counting, cache-key sensitivity to every spam-visible field and to salt rotation, decision policy, threshold merging, and trusted-user checks |
 | `tests/Unit/ProcessCommentTest.php` | Request shape, outcomes per judgment, per-post batching and chunking, per-comment retries, isolation of a comment that gets a request rejected, no splitting on outages or configuration errors, atomic counter SQL, spam cache (store, shadow, enabled), the short-comment rule, and the admin column text |
+| `tests/Unit/RetryTest.php` | The failed-state column text, when Retry Jev is offered, bulk retry, and the retry handler's nonce and capability checks |
 
 The tests are unit-level simulations. They do not verify real WP-Cron scheduling,
 transient races, WordPress database behavior, provider HTTP behavior, or
