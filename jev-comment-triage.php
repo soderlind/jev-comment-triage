@@ -4,7 +4,7 @@
  * Description: Uses AI Provider for Jev to judge pending comments, and bbPress topics and replies, for relevance, spam, and abuse, and acts only on confident answers.
  * Requires Plugins: ai-provider-for-jev
  * Requires PHP: 8.3
- * Version: 2.4.0
+ * Version: 2.4.1
  * License: GPL-2.0-or-later
  * Text Domain: jev-comment-triage
  * Domain Path: /languages

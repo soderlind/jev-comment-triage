@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-11-29
+
 ### Added
 
 - When Jev fails on an item three times, the Jev column on the Comments,
@@ -230,6 +232,7 @@ All notable changes to this project are documented here. The format is based on
 - Initial release: synchronous spam + toxicity triage on `pre_comment_approved`,
   scores stored as comment meta, and a "Jev" column on the admin Comments screen.
 
+[2.4.1]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.1
 [2.4.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.0
 [2.3.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.3.0
 [2.2.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.2.0

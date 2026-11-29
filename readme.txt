@@ -3,7 +3,7 @@ Contributors: PerS
 Requires at least: 6.8
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Tags: comments, moderation, spam, bbpress, anti-spam
@@ -67,6 +67,12 @@ No. It remembers WordPress's own decision and only downgrades to spam or hold. C
 The comment stays pending (never auto-published) and is retried on later drain ticks; after a few failed attempts it is left held for a human.
 
 == Changelog ==
+
+= 2.4.1 =
+* Items Jev failed on three times now show "Jev failed after 3 attempts" in the Jev column, and moderators can send held items back to Jev with a Retry Jev row or bulk action.
+* The drain lock is now atomic, so only one drain runs per site at a time. A drain starts no new chunk when its lock is close to expiring.
+* A Jev answer that arrives after a moderator has already decided on the item is discarded instead of overriding that decision.
+* Documentation: the README and tutorial now define triage and cover bbPress and edit re-triage.
 
 = 2.4.0 =
 * bbPress support: new and edited forum topics and replies are triaged like comments. Topics are judged against their forum, replies against their topic. Forum moderators are not triaged. A Jev column shows results on the Topics and Replies screens.
