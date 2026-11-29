@@ -21,7 +21,7 @@ const topicsScreen = ( status: string, title: string ) =>
 
 // bbPress leaves reply titles empty, so replies are listed per forum and found by the topic in their row.
 const repliesScreen = ( status: string, forumId: number ) =>
-	`wp-admin/edit.php?post_type=reply&post_status=${ status }&bbp_forum_id=${ forumId }`;
+	`wp-admin/edit.php?post_type=reply&post_status=${ status }&bbp_forum_id=${ forumId }&orderby=date&order=desc`;
 
 test.describe( 'Forum submission', () => {
 	test( 'AC-05 a new topic is pending, then published after triage', async ( { as, suite } ) => {

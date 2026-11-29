@@ -18,7 +18,7 @@ test.describe( 'Admin visibility', () => {
 			[ `wp-admin/edit-comments.php?p=${ suite.postId }`, comment ],
 			[ `wp-admin/edit.php?post_type=topic&s=${ encodeURIComponent( title ) }`, title ],
 			// Reply titles can be empty, so replies are found by the topic shown in their row.
-			[ `wp-admin/edit.php?post_type=reply&bbp_forum_id=${ suite.forumId }`, title ],
+			[ `wp-admin/edit.php?post_type=reply&bbp_forum_id=${ suite.forumId }&orderby=date&order=desc`, title ],
 		];
 		for ( const [ url, text ] of screens ) {
 			await admin.goto( url );
@@ -91,7 +91,7 @@ test.describe( 'Jev failures', () => {
 		failItem( 'reply', reply );
 
 		const admin = await as( 'admin' );
-		await admin.goto( `wp-admin/edit.php?post_type=reply&post_status=pending&bbp_forum_id=${ suite.forumId }` );
+		await admin.goto( `wp-admin/edit.php?post_type=reply&post_status=pending&bbp_forum_id=${ suite.forumId }&orderby=date&order=desc` );
 		const row = listRow( admin, title );
 		await expect( row ).toContainText( FAILED );
 		await row.getByRole( 'checkbox' ).check();
