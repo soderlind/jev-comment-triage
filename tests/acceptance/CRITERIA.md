@@ -7,7 +7,7 @@ with the criterion ID it proves. Change this file first if a criterion changes.
 
 - Site: `http://plugins.local/subsite30` (Local by Flywheel multisite), with bbPress and
   AI Provider for Jev active and the Jev API key configured. Jev is called live.
-- Chromium only, one worker, no retries. The drain lock is not atomic, so tests must not run in parallel.
+- Chromium only, one worker, no retries. Every test talks to one shared site and its single drain queue, so tests must not run in parallel.
 - The background drain is triggered with WP-CLI: `wp cron event run jct_drain`. The test mu-plugin
   stops web requests from draining the queue, so the held state can be observed before the drain.
 - Each submitted body ends with a per-test `(ref …)` tag. WordPress and bbPress reject a repeated body

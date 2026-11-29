@@ -58,8 +58,8 @@ dataset, Jev caught 52 and Akismet caught 2. See the [benchmark](#benchmark).
    one comment is too large), the request is split in half and retried until
    the offending comment is isolated, so the others are still judged. Outages,
    timeouts, auth or configuration errors, and rate limits leave the whole
-   chunk pending without splitting. Comments are held before triage. The drain's
-   best-effort lock reduces overlap but does not prevent concurrent processing.
+   chunk pending without splitting. Comments are held before triage. An atomic
+   database lock lets only one drain run per site at a time.
 
 5. **On edit** (`wp_update_comment_data`, `edit_comment`) — when an
    untrusted author's approved or held comment changes, it is held and queued

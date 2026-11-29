@@ -10,8 +10,10 @@ declare( strict_types=1 );
 use Brain\Monkey\Functions;
 
 use function Soderlind\Plugin\JevCommentTriage\column_text;
+use function Soderlind\Plugin\JevCommentTriage\comment_item;
 use function Soderlind\Plugin\JevCommentTriage\process_comment;
 use function Soderlind\Plugin\JevCommentTriage\process_comments;
+use function Soderlind\Plugin\JevCommentTriage\process_items;
 
 /**
  * Build a WP_Comment stand-in.
@@ -398,6 +400,18 @@ describe(
 				Functions\expect( 'wp_set_comment_status' )->twice();
 
 				process_comments( [ make_comment( 'One.', 11 ), make_comment( 'Two.', 12 ) ] );
+			}
+		);
+
+		it(
+			'starts no chunk after the drain deadline',
+			function (): void {
+				stub_base( '1' );
+				stub_filters( [ 'jct_comments_per_request' => 1 ] );
+				Functions\expect( 'AiProviderForJev\\evaluate' )->never();
+				Functions\expect( 'wp_set_comment_status' )->never();
+
+				process_items( [ comment_item( make_comment( 'One.', 11 ) ) ], null, time() - 1 );
 			}
 		);
 

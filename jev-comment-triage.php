@@ -27,7 +27,9 @@ const BASE_META     = '_jct_base';
 const EVENT         = 'jct_drain';
 const INTERVAL      = 'jct_minute';
 const MAX_ATTEMPTS  = 3;
-const LOCK_KEY      = 'jct_draining';
+const LOCK_KEY      = 'jct_drain_lock';
+const LOCK_TTL      = 600;
+const LOCK_MARGIN   = 180;
 
 const SCHEMA_VERSION = 2;
 

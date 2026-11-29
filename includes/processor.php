@@ -66,8 +66,9 @@ function comment_item( \WP_Comment $comment ): array {
  *
  * @param array<int, array<string, mixed>> $items      Triage items.
  * @param Assessment|null                  $assessment Assessment module.
+ * @param int                              $deadline   Unix time after which no new chunk starts; 0 for none.
  */
-function process_items( array $items, ?Assessment $assessment = null ): void {
+function process_items( array $items, ?Assessment $assessment = null, int $deadline = 0 ): void {
 	$assessment ??= new Assessment(
 		static fn( array $state, array $questions ) => \AiProviderForJev\evaluate( $state, $questions )
 	);
@@ -92,6 +93,9 @@ function process_items( array $items, ?Assessment $assessment = null ): void {
 		];
 
 		foreach ( array_chunk( $group, $per_request ) as $chunk ) {
+			if ( $deadline > 0 && time() >= $deadline ) {
+				break 2;
+			}
 			process_chunk( $postdata, $chunk, $stats, $assessment );
 		}
 	}

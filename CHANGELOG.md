@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- The drain lock is now atomic. It is an option row taken with `INSERT IGNORE`
+  and, once expired, taken over with a compare-and-swap `UPDATE`, so only one
+  drain runs per site at a time. It replaces the `jct_draining` transient,
+  whose separate check and set let two drains call Jev for the same items. A
+  drain starts no new chunk within three minutes of its ten-minute lease
+  ending, so a long batch cannot outlive its lock.
+
 ### Fixed
 
 - A Jev answer that arrives after a moderator approved, spammed, trashed, or

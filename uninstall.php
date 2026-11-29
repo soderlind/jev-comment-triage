@@ -17,6 +17,8 @@ foreach ( [ '_jev_triage', '_jct_pending', '_jct_attempts', '_jct_base' ] as $me
 }
 
 delete_transient( 'jct_drain_soon' );
+// Drain lock row, and the transient lock used by earlier versions.
+delete_option( 'jct_drain_lock' );
 delete_transient( 'jct_draining' );
 // Deleting the salt orphans every cached spam verdict, including entries held
 // in a persistent object cache that cannot be enumerated here; they expire.

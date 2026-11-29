@@ -273,9 +273,9 @@ and comment content. It is not a persistent idempotency key.
 
 Trigger: the recurring or immediate `jct_drain` WP-Cron event.
 
-1. `drain()` exits when the provider is unavailable or the `jct_draining`
-   transient already exists.
-2. It sets a ten-minute lock transient and selects up to `jct_batch_size`
+1. `drain()` exits when the provider is unavailable or `acquire_lock()` finds
+   the `jct_drain_lock` option row held by another drain.
+2. It takes a ten-minute lock and selects up to `jct_batch_size`
    comments and up to as many bbPress topics and replies, merges them oldest
    first, and keeps the first `jct_batch_size` (default 20).
 3. The queries include only held comments, or pending topics and replies, that
@@ -347,7 +347,7 @@ Trigger: the recurring or immediate `jct_drain` WP-Cron event.
   matching after-save action within one request.
 12. `record_cache_stats()` adds this run's cache counters to the
     network-wide counters with one atomic SQL increment each, and a `finally`
-    block removes the lock.
+    block releases the lock if this drain still holds it.
 
 ## Boundaries and constraints
 
@@ -401,14 +401,27 @@ and no database transaction spanning metadata writes and status changes.
 
 ### Concurrency and idempotency
 
-The `jct_draining` transient is a best-effort process lock with a ten-minute
-lease. The check and set are separate operations, so it is not an atomic lock.
+The drain lock is the `jct_drain_lock` row in the site's options table, written
+with direct queries so no object cache can hide it. Its value is
+`expiry:token`, with a ten-minute lease.
+
+- `acquire_lock()` creates the row with `INSERT IGNORE`, so the database lets
+  only one request take a free lock. An expired lock is taken over with
+  `UPDATE … WHERE option_value = <value just read>`, a compare-and-swap that
+  only one request can win.
+- `release_lock()` deletes the row only if it still holds this drain's value,
+  so a drain never removes a lock another drain has taken over.
+- `process_items()` starts no new chunk within three minutes of the lease
+  ending (`LOCK_MARGIN`); unreached items stay queued for the next drain. A
+  single chunk, including request splitting, must finish within that margin
+  for the lock to stay exclusive.
+
 The drain query excludes comments with `_jev_triage`, and metadata writes use
 unique insertion where applicable, but assessment persistence, marker deletion,
 and status changes are not transactional. Changes must not assume exactly-once
-processing. With batching, an overlapping drain repeats a whole request rather
-than one comment; `enqueue()`'s `spawn_cron()` loopback is a real source of a
-second drain process.
+processing; for example, a drain that dies without releasing the lock blocks
+others until the lease ends. `enqueue()`'s `spawn_cron()` loopback is a real
+source of a second drain process, which the lock turns away.
 
 After Jev answers, `is_stale()` re-reads each item and drops the answer (no
 decision, no retry count) unless the item is still held or pending, still has
@@ -555,8 +568,8 @@ both engines.
 - A reply posted while its topic is held by Jev is forced pending by bbPress,
   so its base is hold and it stays held even if the topic is later approved.
 
-- The transient lock is not atomic; overlapping drains remain possible under a
-  race or after a lock expires during a long batch.
+- Only one drain runs per site at a time, unless a single chunk outlasts the
+  three-minute margin before the ten-minute lock lease ends.
 - Metadata and status updates are not transactional, and write results are not
   checked. A partial write can leave a comment outside the expected lifecycle.
 - Retry/base metadata are retained after abandonment, and retry metadata is

@@ -232,9 +232,8 @@ visible elements to their principal implementation evidence:
   fields. See [payload construction](../../includes/core.php#L49).
 - The provider sends `POST /systemone` to its configured endpoint. The diagram
   does not imply a particular endpoint configuration or model version.
-- The transient lock's check and set are separate operations, so it only
-  reduces overlap; it does not guarantee exclusive or exactly-once processing.
-  Metadata and status writes are neither transactional nor checked. The retry
+- The drain lock is atomic (one drain per site), but processing is not
+  exactly-once. Metadata and status writes are neither transactional nor checked. The retry
   diagram assumes the selected comment is not independently changed by
   another actor. WP-Cron timing depends on the site's cron configuration.
 
