@@ -34,6 +34,8 @@ All notable changes to this project are documented here. The format is based on
   published the item is discarded instead of overriding that decision. The
   same applies when the item left the queue or was already decided by an
   overlapping drain. A discarded answer no longer counts as a failed attempt.
+  For comments, the check first drops the cached comment meta, because
+  `clean_comment_cache()` does not clear it.
 
 ## [2.4.0] - 2026-11-28
 

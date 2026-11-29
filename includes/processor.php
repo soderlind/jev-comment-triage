@@ -220,7 +220,9 @@ function is_stale( array $item ): bool {
 	$id = (int) $item['id'];
 
 	if ( 'comment' === $item['type'] ) {
+		// clean_comment_cache() keeps comment meta, which process_chunk() primed before the Jev call.
 		clean_comment_cache( $id );
+		wp_cache_delete( $id, 'comment_meta' );
 		$current = get_comment( $id );
 		if ( ! $current instanceof \WP_Comment ) {
 			return true;

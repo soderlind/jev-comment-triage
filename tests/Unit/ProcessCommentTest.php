@@ -106,6 +106,7 @@ beforeEach(
 			]
 		);
 		Functions\when( 'clean_comment_cache' )->justReturn( null );
+		Functions\when( 'wp_cache_delete' )->justReturn( true );
 		Functions\when( 'get_comment' )->alias( static fn( $id ) => $GLOBALS['jct_test_comments'][ (int) $id ] ?? null );
 		Functions\when( 'add_comment_meta' )->justReturn( true );
 		Functions\when( 'delete_comment_meta' )->justReturn( true );
@@ -338,7 +339,25 @@ it(
 it(
 	'discards a result for a comment that left the queue while Jev was answering',
 	function ( string $key, $value ): void {
-		stub_base( '1' );
+		// Another request changes the database; this request sees it only after dropping its meta cache.
+		$cached = true;
+		Functions\when( 'get_comment_meta' )->alias(
+			static function ( $id, $meta_key ) use ( &$cached ) {
+				$stored = $cached ? [] : ( $GLOBALS['jct_test_meta'][ (int) $id ] ?? [] );
+
+				return array_key_exists( $meta_key, $stored ) ? $stored[ $meta_key ] : match ( $meta_key ) {
+					\Soderlind\Plugin\JevCommentTriage\BASE_META    => '1',
+					\Soderlind\Plugin\JevCommentTriage\PENDING_META => 1,
+					default                                          => '',
+				};
+			}
+		);
+		Functions\when( 'wp_cache_delete' )->alias(
+			static function ( $id, $group ) use ( &$cached ): bool {
+				$cached = $cached && ! ( 10 === $id && 'comment_meta' === $group );
+				return true;
+			}
+		);
 		Functions\when( 'AiProviderForJev\\evaluate' )->alias(
 			static function () use ( $key, $value ): WP_Error {
 				$GLOBALS['jct_test_meta'][10][ $key ] = $value;
