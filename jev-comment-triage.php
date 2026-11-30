@@ -91,15 +91,21 @@ add_action( 'edit_comment', __NAMESPACE__ . '\\queue_edited_comment' );
 add_action( 'plugins_loaded', __NAMESPACE__ . '\\register_bbpress' );
 // Replace the AI plugin's Comment Moderation experiment (ai/comment-analysis) for comments Jev holds.
 add_filter( 'wpai_comment_moderation_comment_types', __NAMESPACE__ . '\\yield_ai_moderation', PHP_INT_MAX, 2 );
+add_filter( 'wp_register_ability_args', __NAMESPACE__ . '\\ensure_ai_comment_analysis_category', 10, 2 );
 add_action( EVENT, __NAMESPACE__ . '\\drain' );
 
 add_filter( 'manage_edit-comments_columns', __NAMESPACE__ . '\\add_column' );
 add_action( 'manage_comments_custom_column', __NAMESPACE__ . '\\render_column', 10, 2 );
 add_action( 'admin_init', __NAMESPACE__ . '\\register_privacy_content' );
 add_action( 'admin_notices', __NAMESPACE__ . '\\cron_notice' );
+add_action( 'admin_head-edit-comments.php', __NAMESPACE__ . '\\comment_preview_styles' );
+add_action( 'admin_footer-edit-comments.php', __NAMESPACE__ . '\\comment_preview_script' );
+add_action( 'wp_ajax_jct_analyze_comment', __NAMESPACE__ . '\\ajax_comment_analysis' );
 add_filter( 'comment_row_actions', __NAMESPACE__ . '\\comment_retry_action', 10, 2 );
+add_filter( 'comment_row_actions', __NAMESPACE__ . '\\comment_analysis_action', 10, 2 );
 add_filter( 'bulk_actions-edit-comments', __NAMESPACE__ . '\\add_retry_bulk_action' );
 add_filter( 'handle_bulk_actions-edit-comments', __NAMESPACE__ . '\\bulk_retry_comments', 10, 3 );
 add_action( 'admin_post_jct_retry', __NAMESPACE__ . '\\handle_retry' );
+add_action( 'admin_post_jct_analyze_comment', __NAMESPACE__ . '\\handle_comment_analysis' );
 add_action( 'admin_notices', __NAMESPACE__ . '\\retry_notice' );
 add_filter( 'removable_query_args', __NAMESPACE__ . '\\removable_query_args' );

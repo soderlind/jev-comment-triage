@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Moderators can preview Jev's assessment and suggested outcome for an existing
+  approved or held comment without changing its status or stored assessment.
+  The preview appears as a row of scores in that comment's Jev column, without
+  reloading the page.
+
 ### Fixed
 
 - The AI plugin's manual comment analysis remains available when its ability

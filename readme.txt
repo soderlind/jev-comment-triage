@@ -26,6 +26,7 @@ The Jev call runs **asynchronously**, off the comment-submit request, so comment
 * Respects WordPress moderation, the comment blocklist, and trusted users; skips pingbacks and trackbacks.
 * Self-healing per-comment retry on API errors; nothing is publicly visible before triage.
 * Answers and decision shown in a "Jev" column on the Comments screen.
+* Moderators can preview Jev's assessment and suggested outcome for existing approved or held comments without changing their status.
 * Edited comments are triaged again; an edit never publishes a held comment.
 * bbPress support: new and edited forum topics and replies are triaged the same way, using bbPress's own moderation functions.
 

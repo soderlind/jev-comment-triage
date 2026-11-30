@@ -31,7 +31,12 @@ function render_column( string $column, int $comment_id ): void {
 		return;
 	}
 
-	$data = get_comment_meta( $comment_id, META_KEY, true );
+	$data    = get_comment_meta( $comment_id, META_KEY, true );
+	$preview = comment_preview_for( $comment_id );
+	if ( null !== $preview ) {
+		echo comment_preview_html( $preview ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building the markup.
+	}
+
 	echo esc_html(
 		is_array( $data ) ? column_text( $data ) : empty_column_text(
 			[
@@ -156,6 +161,100 @@ function retry_url( array $item ): string {
  */
 function retry_nonce_action( array $item ): string {
 	return 'jct_retry_' . $item['type'] . '_' . (int) $item['id'];
+}
+
+/**
+ * Whether the current user can analyze a regular, approved or held comment.
+ *
+ * @param \WP_Comment $comment Comment.
+ */
+function can_analyze_comment( \WP_Comment $comment ): bool {
+	return provider_ready()
+		&& current_user_can( 'moderate_comments' )
+		&& is_regular_comment( [ 'comment_type' => (string) ( $comment->comment_type ?? '' ) ] )
+		&& in_array( (string) $comment->comment_approved, [ '0', '1' ], true );
+}
+
+/**
+ * Admin URL that previews an analysis for one comment.
+ *
+ * @param \WP_Comment $comment Comment.
+ */
+function comment_analysis_url( \WP_Comment $comment ): string {
+	$url = add_query_arg(
+		[
+			'action' => 'jct_analyze_comment',
+			'id'     => (int) $comment->comment_ID,
+		],
+		admin_url( 'admin-post.php' )
+	);
+
+	return wp_nonce_url( $url, 'jct_analyze_comment_' . (int) $comment->comment_ID );
+}
+
+/**
+ * Analyze a comment without storing the assessment or applying its decision.
+ *
+ * @param \WP_Comment     $comment     Comment.
+ * @param Assessment|null $assessment Assessment service, injectable for tests.
+ * @return array<string, mixed>|\WP_Error
+ */
+function comment_analysis_preview( \WP_Comment $comment, ?Assessment $assessment = null ): array|\WP_Error {
+	$item    = comment_item( $comment );
+	$content = (string) $comment->comment_content;
+	$links   = count_links( $content );
+	$post    = get_post( (int) $comment->comment_post_ID );
+
+	$assessment ??= new Assessment(
+		static fn( array $state, array $questions ) => \AiProviderForJev\evaluate( $state, $questions )
+	);
+	$results      = $assessment->assess(
+		[
+			'post_title'   => is_object( $post ) ? (string) ( $post->post_title ?? '' ) : '',
+			'post_content' => is_object( $post ) ? (string) ( $post->post_content ?? '' ) : '',
+		],
+		[
+			(int) $comment->comment_ID => [
+				'commentdata' => $item['commentdata'],
+				'link_count'  => $links,
+			],
+		]
+	);
+	$result       = $results[ (int) $comment->comment_ID ] ?? new \WP_Error( 'jct_invalid_response', 'Jev returned no answer for this comment.' );
+
+	if ( is_wp_error( $result ) ) {
+		return $result;
+	}
+
+	$base = '1' === (string) $comment->comment_approved ? '1' : '0';
+
+	return $result + [
+		'link_count' => $links,
+		'decision'   => (string) decide( $result, $base ),
+	];
+}
+
+/**
+ * Add "Analyze with Jev" to an eligible comment's row actions.
+ *
+ * @param array<string, string> $actions Row actions.
+ * @param \WP_Comment           $comment Comment.
+ * @return array<string, string>
+ */
+function comment_analysis_action( array $actions, $comment ): array {
+	if ( ! $comment instanceof \WP_Comment || ! can_analyze_comment( $comment ) ) {
+		return $actions;
+	}
+
+	$actions['jct_analyze'] = sprintf(
+		'<a href="%1$s" class="jct-analyze" data-comment-id="%2$d" data-nonce="%3$s">%4$s</a>',
+		esc_url( comment_analysis_url( $comment ) ),
+		(int) $comment->comment_ID,
+		esc_attr( wp_create_nonce( 'jct_analyze_comment_' . (int) $comment->comment_ID ) ),
+		esc_html__( 'Analyze with Jev', 'jev-comment-triage' )
+	);
+
+	return $actions;
 }
 
 /**
@@ -329,6 +428,252 @@ function handle_retry(): void {
 }
 
 /**
+ * Queue a short-lived, user-specific result for the analysis preview.
+ *
+ * @param array<string, mixed> $result Preview result or error message, with comment ID.
+ * @return string|false Random notice token, or false if it could not be stored.
+ */
+function store_comment_preview_notice( array $result ): string|false {
+	$token = wp_generate_password( 32, false, false );
+	$key   = 'jct_preview_' . get_current_user_id() . '_' . $token;
+
+	return set_transient( $key, $result, MINUTE_IN_SECONDS ) ? $token : false;
+}
+
+/**
+ * Load a comment the current user may analyze with Jev.
+ *
+ * @param int $comment_id Comment ID.
+ * @return \WP_Comment|\WP_Error Error data holds the HTTP status.
+ */
+function comment_for_analysis( int $comment_id ): \WP_Comment|\WP_Error {
+	$comment = get_comment( $comment_id );
+	if ( ! $comment instanceof \WP_Comment ) {
+		return new \WP_Error( 'jct_not_found', __( 'Comment not found.', 'jev-comment-triage' ), 404 );
+	}
+	if ( ! current_user_can( 'moderate_comments' ) ) {
+		return new \WP_Error( 'jct_forbidden', __( 'Sorry, you are not allowed to moderate this comment.', 'jev-comment-triage' ), 403 );
+	}
+	if ( ! can_analyze_comment( $comment ) ) {
+		return new \WP_Error( 'jct_not_analyzable', __( 'This comment cannot be analyzed with Jev.', 'jev-comment-triage' ), 400 );
+	}
+
+	return $comment;
+}
+
+/**
+ * Analyze a comment in place on the Comments screen and return the preview markup.
+ */
+function ajax_comment_analysis(): void {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce is verified below.
+	$comment_id = isset( $_POST['id'] ) && is_string( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+	if ( 0 === $comment_id ) {
+		wp_send_json_error( [ 'html' => comment_preview_html( [ 'error' => __( 'Invalid comment.', 'jev-comment-triage' ) ] ) ], 400 );
+	}
+
+	check_ajax_referer( 'jct_analyze_comment_' . $comment_id );
+
+	$comment = comment_for_analysis( $comment_id );
+	if ( is_wp_error( $comment ) ) {
+		wp_send_json_error( [ 'html' => comment_preview_html( [ 'error' => $comment->get_error_message() ] ) ], (int) $comment->get_error_data() );
+	}
+
+	$result = comment_analysis_preview( $comment );
+	if ( is_wp_error( $result ) ) {
+		wp_send_json_error( [ 'html' => comment_preview_html( [ 'error' => $result->get_error_message() ] ) ] );
+	}
+
+	wp_send_json_success( [ 'html' => comment_preview_html( [ 'result' => $result ] ) ] );
+}
+
+/**
+ * Handle the "Analyze with Jev" row action when JavaScript is unavailable.
+ */
+function handle_comment_analysis(): void {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The nonce is verified below.
+	$comment_id = isset( $_GET['id'] ) && is_string( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+	if ( 0 === $comment_id ) {
+		wp_die( esc_html__( 'Invalid comment.', 'jev-comment-triage' ), '', [ 'response' => 400 ] );
+	}
+
+	check_admin_referer( 'jct_analyze_comment_' . $comment_id );
+
+	$comment = comment_for_analysis( $comment_id );
+	if ( is_wp_error( $comment ) ) {
+		wp_die( esc_html( $comment->get_error_message() ), '', [ 'response' => (int) $comment->get_error_data() ] );
+	}
+
+	$result = comment_analysis_preview( $comment );
+	$notice = [ 'comment_id' => $comment_id ] + ( is_wp_error( $result ) ? [ 'error' => $result->get_error_message() ] : [ 'result' => $result ] );
+	$token  = store_comment_preview_notice( $notice );
+
+	if ( false === $token ) {
+		wp_die( esc_html__( 'The analysis preview could not be saved. Please try again.', 'jev-comment-triage' ), '', [ 'response' => 500 ] );
+	}
+
+	$fallback = admin_url( 'edit-comments.php' );
+	$referer  = wp_get_referer();
+	$back     = remove_query_arg( 'jct_preview', $referer ? $referer : $fallback );
+
+	wp_safe_redirect( add_query_arg( 'jct_preview', $token, strtok( $back, '#' ) ) . '#comment-' . $comment_id );
+	exit;
+}
+
+/**
+ * Consume the short-lived analysis preview for one comments-list row.
+ *
+ * @param int $comment_id Comment ID being rendered.
+ * @return array<string, mixed>|null
+ */
+function comment_preview_for( int $comment_id ): ?array {
+	static $previews = [];
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only; token is random and user-specific.
+	if ( ! isset( $_GET['jct_preview'] ) || ! is_string( $_GET['jct_preview'] ) ) {
+		return null;
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only; token is random and user-specific.
+	$token = sanitize_text_field( wp_unslash( $_GET['jct_preview'] ) );
+	if ( ! preg_match( '/^[A-Za-z0-9]{32}$/', $token ) ) {
+		return null;
+	}
+
+	// The list renders many rows, so read and consume the transient once per request.
+	if ( ! array_key_exists( $token, $previews ) ) {
+		$key                = 'jct_preview_' . get_current_user_id() . '_' . $token;
+		$previews[ $token ] = get_transient( $key );
+		delete_transient( $key );
+	}
+
+	$preview = $previews[ $token ];
+
+	return is_array( $preview ) && (int) ( $preview['comment_id'] ?? 0 ) === $comment_id ? $preview : null;
+}
+
+/**
+ * Compact markup for a Jev analysis preview in the comments list.
+ *
+ * @param array<string, mixed> $preview Preview result or error message.
+ */
+function comment_preview_html( array $preview ): string {
+	if ( isset( $preview['error'] ) ) {
+		return sprintf(
+			'<div class="jct-preview jct-preview--error" role="status"><strong>%1$s</strong> %2$s</div>',
+			esc_html__( 'Jev preview failed:', 'jev-comment-triage' ),
+			esc_html( (string) $preview['error'] )
+		);
+	}
+
+	$result = $preview['result'] ?? null;
+	if ( ! is_array( $result ) ) {
+		return '';
+	}
+
+	$relevance = [
+		'on_topic'  => __( 'On-topic', 'jev-comment-triage' ),
+		'off_topic' => __( 'Off-topic', 'jev-comment-triage' ),
+		'unclear'   => __( 'Unclear', 'jev-comment-triage' ),
+	];
+	$outcomes  = [
+		'spam' => __( 'Spam', 'jev-comment-triage' ),
+		'1'    => __( 'Approve', 'jev-comment-triage' ),
+		'0'    => __( 'Hold', 'jev-comment-triage' ),
+	];
+	$outcome   = $outcomes[ (string) ( $result['decision'] ?? '0' ) ] ?? $outcomes['0'];
+	$metrics   = [
+		[
+			$relevance[ (string) ( $result['relevance']['choice'] ?? '' ) ] ?? __( 'Relevance', 'jev-comment-triage' ),
+			(float) ( $result['relevance']['confidence'] ?? 0 ),
+			__( 'Relevance confidence', 'jev-comment-triage' ),
+		],
+		[ __( 'Spam', 'jev-comment-triage' ), (float) ( $result['spam'] ?? 0 ), __( 'Spam probability', 'jev-comment-triage' ) ],
+		[ __( 'Abuse', 'jev-comment-triage' ), (float) ( $result['abusive'] ?? 0 ), __( 'Abuse probability', 'jev-comment-triage' ) ],
+	];
+	$items     = '';
+	foreach ( $metrics as [ $label, $value, $title ] ) {
+		$items .= sprintf(
+			'<span class="jct-metric" title="%1$s"><span>%2$s</span><b>%3$s</b></span>',
+			esc_attr( $title ),
+			esc_html( $label ),
+			esc_html( number_format_i18n( $value, 2 ) )
+		);
+	}
+
+	return sprintf(
+		'<div class="jct-preview" role="status" title="%1$s">%2$s</div>',
+		/* translators: %s: suggested moderation outcome. */
+		esc_attr( sprintf( __( 'Jev preview, not saved. Suggests: %s', 'jev-comment-triage' ), $outcome ) ),
+		$items
+	);
+}
+
+/**
+ * Style the compact analysis preview on the Comments screen.
+ */
+function comment_preview_styles(): void {
+	?>
+	<style>
+		.jct-preview{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+		.jct-preview--error{display:block;color:#d63638}
+		.jct-metric{display:inline-flex;gap:4px;padding:1px 6px;border:1px solid #c3c4c7;border-radius:2px;background:#f6f7f7;font-size:12px;line-height:1.6;white-space:nowrap}
+	</style>
+	<?php
+}
+
+/**
+ * Run "Analyze with Jev" in place, without reloading the Comments screen.
+ */
+function comment_preview_script(): void {
+	$strings = [
+		'busy'  => __( 'Analyzing…', 'jev-comment-triage' ),
+		'error' => comment_preview_html( [ 'error' => __( 'The request failed. Please try again.', 'jev-comment-triage' ) ] ),
+	];
+	?>
+	<script>
+	( function ( strings ) {
+		document.addEventListener( 'click', function ( event ) {
+			var link = event.target.closest( 'a.jct-analyze' );
+			var cell = link && document.querySelector( '#comment-' + link.dataset.commentId + ' td.column-jev_triage' );
+			if ( ! cell || ! window.fetch ) {
+				return;
+			}
+			event.preventDefault();
+			if ( link.getAttribute( 'aria-busy' ) === 'true' ) {
+				return;
+			}
+
+			var label = link.textContent;
+			link.setAttribute( 'aria-busy', 'true' );
+			link.textContent = strings.busy;
+
+			var show = function ( html ) {
+				var old = cell.querySelector( '.jct-preview' );
+				if ( old ) {
+					old.remove();
+				}
+				cell.insertAdjacentHTML( 'afterbegin', html );
+			};
+
+			fetch( window.ajaxurl, {
+				method: 'POST',
+				credentials: 'same-origin',
+				body: new URLSearchParams( { action: 'jct_analyze_comment', id: link.dataset.commentId, _wpnonce: link.dataset.nonce } )
+			} )
+				.then( function ( response ) { return response.json(); } )
+				.then( function ( json ) { show( json && json.data && json.data.html ? json.data.html : strings.error ); } )
+				.catch( function () { show( strings.error ); } )
+				.finally( function () {
+					link.removeAttribute( 'aria-busy' );
+					link.textContent = label;
+				} );
+		} );
+	}( <?php echo wp_json_encode( $strings ); ?> ) );
+	</script>
+	<?php
+}
+
+/**
  * Report how many items "Retry Jev" queued.
  */
 function retry_notice(): void {
@@ -358,6 +703,7 @@ function retry_notice(): void {
  */
 function removable_query_args( array $args ): array {
 	$args[] = 'jct_retried';
+	$args[] = 'jct_preview';
 
 	return $args;
 }
@@ -419,7 +765,7 @@ function register_privacy_content(): void {
 		return;
 	}
 
-	$content = __( 'When you submit or edit a comment, forum topic, or forum reply, its text and the related post, forum, or topic content — and, unless the site disables it, your name, email address, and website — are sent to the TypeSafe (Jev) service to check it for relevance, spam, and abuse before it is published.', 'jev-comment-triage' );
+	$content = __( 'When you submit or edit a comment, forum topic, or forum reply, or a moderator manually analyzes an existing comment, its text and the related post, forum, or topic content — and, unless the site disables it, your name, email address, and website — are sent to the TypeSafe (Jev) service to check it for relevance, spam, and abuse.', 'jev-comment-triage' );
 	wp_add_privacy_policy_content( 'Jev Comment Triage', wp_kses_post( wpautop( $content ) ) );
 }
 

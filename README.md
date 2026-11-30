@@ -76,6 +76,17 @@ dataset, Jev caught 52 and Akismet caught 2. See the [benchmark](#benchmark).
 The answers and decision are stored as the `_jev_triage` comment meta and shown
 in a **Jev** column on the admin Comments screen.
 
+Moderators can also choose **Analyze with Jev** on an existing approved or held
+comment. This one-off preview appears in that comment's **Jev** column, without
+reloading the page, as a row of relevance, spam, and abuse scores above the
+saved result; hover it to see
+the outcome Jev would recommend under the current moderation policy. It
+does not change comment status, save an assessment, or consume the automatic
+retry budget. Like automatic triage, manual analysis sends the comment and its
+post context to the configured Jev provider. The preview honors the comment's
+current moderation status and never recommends approving a comment that is
+currently held.
+
 > **WP-Cron note:** the drain relies on WP-Cron. On low-traffic sites, add a
 > real system cron calling `wp-cron.php` (and set `DISABLE_WP_CRON`) so the
 > backlog is processed promptly.
@@ -90,10 +101,13 @@ from the experiment's `wpai_comment_moderation_comment_types` list, so it never
 calls the `ai/comment-analysis` ability for that comment and never changes its
 status. Comments created directly with `wp_insert_comment()` bypass Jev's intake,
 so the experiment still moderates those. That avoids a second, synchronous AI
-request on every submit and conflicting decisions. The experiment's manual **Analyze** row and bulk actions, its
-columns, and other comment types it is filtered to moderate are untouched.
-Return `false` from `jct_override_ai_moderation` to let both run. For how the
-two compare, see the [benchmark](benchmark/README.md#jev-vs-the-ai-plugins-comment-moderation-openai).
+request on every submit and conflicting decisions. The experiment's manual
+**Analyze** row and bulk actions, its columns, and other comment types it is
+filtered to moderate remain available. If the AI plugin omits the category
+required to register `ai/comment-analysis`, Jev supplies the AI plugin's
+default category for that ability. Return `false` from
+`jct_override_ai_moderation` to let both run. For how the two compare, see the
+[benchmark](benchmark/README.md#jev-vs-the-ai-plugins-comment-moderation-openai).
 
 ## bbPress forums
 
