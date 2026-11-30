@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-11-30
+
 ### Added
 
 - Moderators can preview Jev's assessment and suggested outcome for an existing
@@ -246,6 +248,7 @@ All notable changes to this project are documented here. The format is based on
 - Initial release: synchronous spam + toxicity triage on `pre_comment_approved`,
   scores stored as comment meta, and a "Jev" column on the admin Comments screen.
 
+[2.4.2]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.2
 [2.4.1]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.1
 [2.4.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.0
 [2.3.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.3.0
