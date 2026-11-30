@@ -10,6 +10,7 @@ declare( strict_types=1 );
 use Brain\Monkey\Functions;
 
 use function Soderlind\Plugin\JevCommentTriage\defer;
+use function Soderlind\Plugin\JevCommentTriage\ensure_ai_comment_analysis_category;
 use function Soderlind\Plugin\JevCommentTriage\yield_ai_moderation;
 
 beforeEach(
@@ -163,5 +164,27 @@ it(
 		);
 
 		expect( yield_ai_moderation( [ 'comment' ], $comment ) )->toBe( [ 'comment' ] );
+	}
+);
+
+it(
+	'adds the AI category only to an uncategorized comment-analysis ability',
+	function (): void {
+		if ( ! defined( 'WPAI_DEFAULT_ABILITY_CATEGORY' ) ) {
+			define( 'WPAI_DEFAULT_ABILITY_CATEGORY', 'test-ai-category' );
+		}
+
+		$args          = [ 'label' => 'Comment Analysis' ];
+		$categorized   = $args + [ 'category' => 'custom-category' ];
+		$null_category = $args + [ 'category' => null ];
+
+		expect( ensure_ai_comment_analysis_category( $args, 'ai/comment-analysis' ) )
+			->toBe( $args + [ 'category' => constant( 'WPAI_DEFAULT_ABILITY_CATEGORY' ) ] )
+			->and( ensure_ai_comment_analysis_category( $categorized, 'ai/comment-analysis' ) )
+			->toBe( $categorized )
+			->and( ensure_ai_comment_analysis_category( $null_category, 'ai/comment-analysis' ) )
+			->toBe( $null_category )
+			->and( ensure_ai_comment_analysis_category( $args, 'ai/other-ability' ) )
+			->toBe( $args );
 	}
 );

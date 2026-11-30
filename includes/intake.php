@@ -89,6 +89,21 @@ function defer( $approved, array $commentdata ) {
 }
 
 /**
+ * Supply the AI plugin's category before WordPress validates ability registration.
+ *
+ * @param array<string, mixed> $args Ability registration arguments.
+ * @param string               $name Ability name.
+ * @return array<string, mixed>
+ */
+function ensure_ai_comment_analysis_category( array $args, string $name ): array {
+	if ( 'ai/comment-analysis' === $name && ! array_key_exists( 'category', $args ) && defined( 'WPAI_DEFAULT_ABILITY_CATEGORY' ) ) {
+		$args['category'] = constant( 'WPAI_DEFAULT_ABILITY_CATEGORY' );
+	}
+
+	return $args;
+}
+
+/**
  * Take over automatic moderation from the AI plugin's Comment Moderation experiment.
  *
  * Removing a regular comment's type from `wpai_comment_moderation_comment_types`

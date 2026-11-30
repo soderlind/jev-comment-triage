@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- The AI plugin's manual comment analysis remains available when its ability
+  registration omits the category required by WordPress.
+
 ## [2.4.1] - 2026-11-29
 
 ### Added
