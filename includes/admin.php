@@ -171,6 +171,7 @@ function retry_nonce_action( array $item ): string {
 function can_analyze_comment( \WP_Comment $comment ): bool {
 	return provider_ready()
 		&& current_user_can( 'moderate_comments' )
+		&& current_user_can( 'edit_comment', (int) $comment->comment_ID )
 		&& is_regular_comment( [ 'comment_type' => (string) ( $comment->comment_type ?? '' ) ] )
 		&& in_array( (string) $comment->comment_approved, [ '0', '1' ], true );
 }

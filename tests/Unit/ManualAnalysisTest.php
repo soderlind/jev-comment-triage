@@ -78,6 +78,24 @@ it(
 );
 
 it(
+	'hides the preview action from moderators who cannot edit the comment',
+	function (): void {
+		$comment = new WP_Comment(
+			[
+				'comment_ID'       => 329,
+				'comment_approved' => '1',
+				'comment_type'     => 'comment',
+			]
+		);
+		Functions\when( 'current_user_can' )->alias(
+			static fn ( string $cap ): bool => 'edit_comment' !== $cap
+		);
+
+		expect( comment_analysis_action( [ 'edit' => 'Edit' ], $comment ) )->toBe( [ 'edit' => 'Edit' ] );
+	}
+);
+
+it(
 	'hides the preview action for non-regular comments',
 	function (): void {
 		$comment = new WP_Comment(
