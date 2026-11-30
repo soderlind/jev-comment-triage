@@ -52,6 +52,7 @@ namespace {
 			public string $comment_author_url   = '';
 			public string $comment_author_email = '';
 			public string $comment_approved     = '1';
+			public string $comment_type         = '';
 			public int|string $comment_post_ID  = 0;
 			public int|string $user_id          = 0;
 

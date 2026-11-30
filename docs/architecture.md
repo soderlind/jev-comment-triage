@@ -87,6 +87,19 @@ Implementations live in focused files under `includes/`.
 | Administration | `includes/admin.php` | Displays results, offers Retry Jev for failed items, and registers privacy, cron, and retry notices | WordPress admin callbacks |
 | Cleanup | `uninstall.php` | Removes schedules, transients, options, and plugin-owned metadata | WordPress uninstall entry point |
 
+For AI plugin compatibility, `ensure_ai_comment_analysis_category()` supplies
+the AI plugin's default category to `ai/comment-analysis` when it is omitted.
+Other abilities and explicitly supplied categories are unchanged.
+
+The **Analyze with Jev** comment row action runs a one-off assessment for a
+moderator and shows its scores as a row above that comment's saved Jev
+result. With JavaScript, it posts to the `jct_analyze_comment` AJAX action and
+inserts the returned markup without reloading. Without JavaScript, it falls
+back to `admin-post.php`, which redirects with a short-lived, user-specific
+transient read once by the row. It uses the comment's current status as the
+policy ceiling and does not persist the result, change the status, or touch
+retry metadata.
+
 The plugin has one production entry point. Most modules preserve the existing
 namespaced function interfaces; assessment uses an injected class interface.
 There is no dependency container.

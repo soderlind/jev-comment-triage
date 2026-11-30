@@ -3,7 +3,7 @@ Contributors: PerS
 Requires at least: 6.8
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 2.4.1
+Stable tag: 2.4.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Tags: comments, moderation, spam, bbpress, anti-spam
@@ -26,6 +26,7 @@ The Jev call runs **asynchronously**, off the comment-submit request, so comment
 * Respects WordPress moderation, the comment blocklist, and trusted users; skips pingbacks and trackbacks.
 * Self-healing per-comment retry on API errors; nothing is publicly visible before triage.
 * Answers and decision shown in a "Jev" column on the Comments screen.
+* Moderators can preview Jev's assessment and suggested outcome for existing approved or held comments without changing their status.
 * Edited comments are triaged again; an edit never publishes a held comment.
 * bbPress support: new and edited forum topics and replies are triaged the same way, using bbPress's own moderation functions.
 
@@ -67,6 +68,10 @@ No. It remembers WordPress's own decision and only downgrades to spam or hold. C
 The comment stays pending (never auto-published) and is retried on later drain ticks; after a few failed attempts it is left held for a human.
 
 == Changelog ==
+
+= 2.4.2 =
+* Moderators can choose Analyze with Jev on an approved or held comment. Jev's scores appear in the comment's Jev column without reloading the page. Nothing is saved, and the comment's status does not change.
+* Fixed: the AI plugin's "Analyze Sentiment" failed on WordPress 7.2 because its ability had no category; it works again.
 
 = 2.4.1 =
 * Items Jev failed on three times now show "Jev failed after 3 attempts" in the Jev column, and moderators can send held items back to Jev with a Retry Jev row or bulk action.

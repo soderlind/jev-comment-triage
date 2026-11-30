@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-11-30
+
+### Added
+
+- Moderators can preview Jev's assessment and suggested outcome for an existing
+  approved or held comment without changing its status or stored assessment.
+  The preview appears as a row of scores in that comment's Jev column, without
+  reloading the page.
+
+### Fixed
+
+- The AI plugin's manual comment analysis remains available when its ability
+  registration omits the category required by WordPress.
+
 ## [2.4.1] - 2026-11-29
 
 ### Added
@@ -234,6 +248,7 @@ All notable changes to this project are documented here. The format is based on
 - Initial release: synchronous spam + toxicity triage on `pre_comment_approved`,
   scores stored as comment meta, and a "Jev" column on the admin Comments screen.
 
+[2.4.2]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.2
 [2.4.1]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.1
 [2.4.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.4.0
 [2.3.0]: https://github.com/soderlind/jev-comment-triage/releases/tag/2.3.0
