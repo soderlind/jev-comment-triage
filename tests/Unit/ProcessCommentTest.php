@@ -670,3 +670,119 @@ describe(
 		);
 	}
 );
+
+describe(
+	'Akismet after Jev',
+	function (): void {
+		beforeEach(
+			function (): void {
+				\Akismet::$api_key = 'test-key';
+				Functions\when( 'update_comment_meta' )->justReturn( true );
+				// Akismet's submit-time check was skipped for comment 10; its request signals were kept.
+				$GLOBALS['jct_test_meta'][10][ \Soderlind\Plugin\JevCommentTriage\AKISMET_META ] = [
+					'user_agent' => 'Mozilla/5.0',
+					'POST_ak_js' => '1712345678',
+				];
+			}
+		);
+
+		it(
+			'does not ask Akismet about a comment Jev marked as spam',
+			function (): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95, 0.97 );
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'spam' );
+
+				process_comment( make_comment( 'Cheap backlinks at http://x.example' ) );
+
+				expect( \Akismet::$requests )->toBe( [] );
+			}
+		);
+
+		it(
+			'lets Akismet spam a comment Jev would approve',
+			function (): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				$stored = [];
+				Functions\when( 'add_comment_meta' )->alias(
+					static function ( $id, $key, $value ) use ( &$stored ): bool {
+						$stored[ $key ] = $value;
+						return true;
+					}
+				);
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'spam' );
+				\Akismet::$response = 'true';
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( $stored[ \Soderlind\Plugin\JevCommentTriage\META_KEY ] )
+					->toMatchArray(
+						[
+							'decision' => 'spam',
+							'akismet'  => 'spam',
+						]
+					)
+					->and( \Akismet::$history )->toBe( [ 'check-spam' ] );
+			}
+		);
+
+		it(
+			'keeps Jev\'s decision when Akismet says ham, sending the kept signals as a first check',
+			function (): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'approve' );
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( \Akismet::$requests )->toHaveCount( 1 )
+					->and( \Akismet::$requests[0] )->not->toHaveKey( 'recheck_reason' )
+					->and( \Akismet::$requests[0]['user_agent'] )->toBe( 'Mozilla/5.0' )
+					->and( \Akismet::$requests[0]['POST_ak_js'] )->toBe( '1712345678' )
+					->and( \Akismet::$history )->toBe( [ 'check-ham' ] );
+			}
+		);
+
+		it(
+			'holds instead of approving when Akismet cannot answer',
+			function (): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'hold' );
+				\Akismet::$response = new WP_Error( 'http_request_failed', 'timeout' );
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( \Akismet::$history )->toBe( [ 'recheck-error' ] );
+			}
+		);
+
+		it(
+			'leaves comments Akismet already checked on submit alone',
+			function (): void {
+				unset( $GLOBALS['jct_test_meta'][10] );
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'approve' );
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( \Akismet::$requests )->toBe( [] );
+			}
+		);
+
+		it(
+			'asks Akismet once Jev gives up',
+			function (): void {
+				stub_base( '1' );
+				$GLOBALS['jct_test_meta'][10][ \Soderlind\Plugin\JevCommentTriage\ATTEMPTS_META ] = \Soderlind\Plugin\JevCommentTriage\MAX_ATTEMPTS - 1;
+				Functions\when( 'AiProviderForJev\\evaluate' )->justReturn( new WP_Error( 'jev_api_error', 'boom' ) );
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'spam' );
+				\Akismet::$response = 'true';
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+			}
+		);
+	}
+);

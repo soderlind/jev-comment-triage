@@ -109,6 +109,29 @@ default category for that ability. Return `false` from
 `jct_override_ai_moderation` to let both run. For how the two compare, see the
 [benchmark](benchmark/README.md#jev-vs-the-ai-plugins-comment-moderation-openai).
 
+## Akismet
+
+If [Akismet](https://wordpress.org/plugins/akismet/) is active with an API key,
+Jev checks comments for spam first and Akismet checks the rest:
+
+- **On submit**, Akismet's check is skipped for each regular comment Jev holds.
+  The request signals Akismet uses (IP address, user agent, referrer, Akismet's
+  form fields and nonce, and HTTP headers except cookies and authorization) are
+  stored with the comment until the drain.
+- **After Jev's verdict**, a comment Jev did not mark as spam is sent to Akismet
+  with those signals. If Akismet says spam, the comment is marked as spam.
+  Otherwise Jev's decision stands. If Akismet cannot answer, a comment Jev
+  would approve is held instead. If Jev fails three times, Akismet still checks
+  the held comment. The stored signals are deleted after the check.
+- Akismet's own history and result are recorded, so its comment screens show
+  the check. The **Jev** column shows *spam (Akismet)* when Akismet decided.
+- Comments Jev does not hold (pingbacks, trackbacks, comments from moderators,
+  comments added through the REST API) are still checked by Akismet on submit.
+  bbPress topics and replies are unchanged: Akismet checks them first.
+
+Return `false` from `jct_akismet_after_jev` to let Akismet check every comment
+on submit, as before.
+
 ## bbPress forums
 
 When [bbPress](https://bbpress.org/) is active, new and edited **topics** and
@@ -196,6 +219,7 @@ Thresholds rise with the cost of a wrong action:
 | `jct_min_words` | filter | Hold link-free comments with fewer words without calling Jev (default `0`, off). |
 | `jct_include_author_details` | filter | Whether to send the author name, URL, and email to the AI service (default `true`). Return `false` for stricter privacy. |
 | `jct_override_ai_moderation` | filter | Whether Jev replaces the AI plugin's automatic Comment Moderation for regular comments Jev holds (default `true`). |
+| `jct_akismet_after_jev` | filter | Whether Akismet checks comments Jev holds after Jev instead of on submit (default `true`). See [Akismet](#akismet). |
 | `jct_triaged` | action | Fires after a comment decision: `do_action( 'jct_triaged', $comment_id, $assessment, $decision )`. |
 | `jct_triaged_forum_post` | action | Fires after a bbPress decision: `do_action( 'jct_triaged_forum_post', $post_id, $assessment, $decision, $type )`, where `$type` is `topic` or `reply`. |
 

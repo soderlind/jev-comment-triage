@@ -14,6 +14,7 @@ uses()
 	->beforeEach(
 		function (): void {
 			Monkey\setUp();
+			\Akismet::reset();
 			Functions\when( 'apply_filters' )->returnArg( 2 );
 			Functions\when( 'do_action' )->justReturn( true );
 		}

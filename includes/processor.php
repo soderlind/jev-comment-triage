@@ -254,16 +254,17 @@ function is_stale( array $item ): bool {
  * @param int                  $link_count Number of links in the content.
  */
 function apply_assessment( array $item, string $base, array $assessment, int $link_count ): void {
-	$decision = (string) decide( $assessment, $base );
+	[ $decision, $akismet ] = hand_over_to_akismet( $item, (string) decide( $assessment, $base ) );
 
-	add_item_meta(
-		$item,
-		META_KEY,
-		$assessment + [
-			'link_count' => $link_count,
-			'decision'   => $decision,
-		]
-	);
+	$stored = $assessment + [
+		'link_count' => $link_count,
+		'decision'   => $decision,
+	];
+	if ( null !== $akismet ) {
+		$stored['akismet'] = $akismet;
+	}
+
+	add_item_meta( $item, META_KEY, $stored );
 	delete_item_meta( $item, PENDING_META );
 	delete_item_meta( $item, BASE_META );
 
@@ -286,6 +287,11 @@ function record_failure( array $item ): void {
 	update_item_meta( $item, ATTEMPTS_META, $attempts );
 	if ( $attempts >= MAX_ATTEMPTS ) {
 		delete_item_meta( $item, PENDING_META );
+
+		// Jev gave up; the comment stays held unless Akismet calls it spam.
+		if ( 'comment' === $item['type'] && 'spam' === akismet_verdict( (int) $item['id'] ) ) {
+			finalize( $item, 'spam' );
+		}
 	}
 }
 

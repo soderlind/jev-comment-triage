@@ -24,6 +24,7 @@ const META_KEY      = '_jev_triage';
 const PENDING_META  = '_jct_pending';
 const ATTEMPTS_META = '_jct_attempts';
 const BASE_META     = '_jct_base';
+const AKISMET_META  = '_jct_akismet';
 const EVENT         = 'jct_drain';
 const INTERVAL      = 'jct_minute';
 const MAX_ATTEMPTS  = 3;
@@ -71,6 +72,7 @@ require_once __DIR__ . '/includes/spam-cache.php';
 require_once __DIR__ . '/includes/processor.php';
 require_once __DIR__ . '/includes/scheduler.php';
 require_once __DIR__ . '/includes/intake.php';
+require_once __DIR__ . '/includes/akismet.php';
 require_once __DIR__ . '/includes/admin.php';
 require_once __DIR__ . '/includes/bbpress.php';
 
@@ -84,6 +86,11 @@ register_deactivation_hook( PLUGIN_FILE, __NAMESPACE__ . '\\deactivate' );
 // Capture the effective WordPress decision after earlier moderation filters.
 add_filter( 'pre_comment_approved', __NAMESPACE__ . '\\defer', PHP_INT_MAX, 2 );
 add_action( 'comment_post', __NAMESPACE__ . '\\enqueue', 10, 3 );
+// Jev judges spam first: skip Akismet's submit-time check for comments Jev holds, and ask Akismet after Jev.
+add_filter( 'preprocess_comment', __NAMESPACE__ . '\\defer_akismet', 0 );
+add_filter( 'preprocess_comment', __NAMESPACE__ . '\\restore_akismet', 2 );
+add_action( 'comment_post', __NAMESPACE__ . '\\store_akismet_context', 10, 2 );
+add_filter( 'akismet_request_args', __NAMESPACE__ . '\\add_akismet_context', PHP_INT_MAX, 2 );
 // Triage edited comments again; the filter sees the status about to be saved.
 add_filter( 'wp_update_comment_data', __NAMESPACE__ . '\\hold_edited_comment', PHP_INT_MAX, 2 );
 add_action( 'edit_comment', __NAMESPACE__ . '\\queue_edited_comment' );
