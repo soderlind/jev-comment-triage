@@ -175,6 +175,18 @@ function add_akismet_context( $args, $endpoint = '' ) {
 }
 
 /**
+ * Whether a comment's submit-time Akismet check was skipped and is still owed.
+ *
+ * The kept signals stay until a verdict and the final decision are saved, so an
+ * interrupted or failed check is asked again on the next triage.
+ *
+ * @param array<string, mixed> $item Triage item.
+ */
+function awaits_akismet( array $item ): bool {
+	return 'comment' === $item['type'] && is_array( item_meta( $item, AKISMET_META ) );
+}
+
+/**
  * Ask Akismet about a comment whose submit-time check was skipped.
  *
  * Records the result in Akismet's own comment meta and history, so Akismet's
@@ -189,10 +201,9 @@ function akismet_verdict( int $comment_id ): ?string {
 		return null;
 	}
 
-	delete_comment_meta( $comment_id, AKISMET_META );
-
+	// The comment was never checked on submit; without Akismet now, it is unchecked.
 	if ( ! akismet_ready() ) {
-		return null;
+		return 'error';
 	}
 
 	$slot = &akismet_request_context();
@@ -222,30 +233,33 @@ function akismet_verdict( int $comment_id ): ?string {
 }
 
 /**
- * Let Akismet check what Jev did not mark as spam.
+ * Combine Jev's decision with Akismet's verdict.
  *
  * Akismet's spam verdict wins. If Akismet cannot answer, an approval becomes a
  * hold, so a comment Akismet never checked is not published automatically.
  *
- * @param array<string, mixed> $item     Triage item.
- * @param string               $decision Jev's moderation decision.
- * @return array{0:string, 1:string|null} Final decision, and Akismet's verdict if it was asked.
+ * @param string      $decision Jev's moderation decision.
+ * @param string|null $verdict  Akismet's verdict.
  */
-function hand_over_to_akismet( array $item, string $decision ): array {
-	if ( 'comment' !== $item['type'] ) {
-		return [ $decision, null ];
-	}
-
-	if ( 'spam' === $decision ) {
-		delete_comment_meta( (int) $item['id'], AKISMET_META );
-		return [ $decision, null ];
-	}
-
-	$verdict = akismet_verdict( (int) $item['id'] );
-
+function with_akismet( string $decision, ?string $verdict ): string {
 	return match ( $verdict ) {
-		'spam'  => [ 'spam', $verdict ],
-		'error' => [ '1' === $decision ? '0' : $decision, $verdict ],
-		default => [ $decision, $verdict ],
+		'spam'  => 'spam',
+		'error' => '1' === $decision ? '0' : $decision,
+		default => $decision,
 	};
+}
+
+/**
+ * Drop the kept signals once the comment's final decision is saved.
+ *
+ * After an Akismet error they stay, so a later triage (an edit or Retry Jev)
+ * asks Akismet again.
+ *
+ * @param array<string, mixed> $item    Triage item.
+ * @param string|null          $verdict Akismet's verdict, if it was asked.
+ */
+function settle_akismet( array $item, ?string $verdict ): void {
+	if ( 'error' !== $verdict && awaits_akismet( $item ) ) {
+		delete_comment_meta( (int) $item['id'], AKISMET_META );
+	}
 }

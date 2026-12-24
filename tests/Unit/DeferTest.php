@@ -263,8 +263,8 @@ describe(
 			}
 		)->with(
 			[
-				'pingback'        => [ [ 'comment_type' => 'pingback' ] ],
-				'trusted author'  => [
+				'pingback'       => [ [ 'comment_type' => 'pingback' ] ],
+				'trusted author' => [
 					[
 						'comment_type' => 'comment',
 						'user_id'      => 3,

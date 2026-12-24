@@ -123,11 +123,15 @@ namespace {
 			/** @var list<string> */
 			public static array $history = [];
 
+			/** Runs while a check is in flight, to simulate changes made meanwhile. */
+			public static ?\Closure $during = null;
+
 			public static function reset(): void {
 				self::$api_key  = '';
 				self::$response = 'false';
 				self::$requests = [];
 				self::$history  = [];
+				self::$during   = null;
 			}
 
 			public static function get_api_key(): string {
@@ -146,6 +150,9 @@ namespace {
 				];
 				// What the real filter chain does: the plugin's add_akismet_context() runs on akismet_request_args.
 				self::$requests[] = \Soderlind\Plugin\JevCommentTriage\add_akismet_context( $args, 'comment-check' );
+				if ( null !== self::$during ) {
+					( self::$during )();
+				}
 
 				return self::$response;
 			}

@@ -8,9 +8,11 @@
 declare( strict_types=1 );
 
 use Brain\Monkey\Functions;
+use Soderlind\Plugin\JevCommentTriage\Assessment;
 
 use function Soderlind\Plugin\JevCommentTriage\column_text;
 use function Soderlind\Plugin\JevCommentTriage\comment_item;
+use function Soderlind\Plugin\JevCommentTriage\process_chunk;
 use function Soderlind\Plugin\JevCommentTriage\process_comment;
 use function Soderlind\Plugin\JevCommentTriage\process_comments;
 use function Soderlind\Plugin\JevCommentTriage\process_items;
@@ -767,6 +769,91 @@ describe(
 				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'approve' );
 
 				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( \Akismet::$requests )->toBe( [] );
+			}
+		);
+
+		it(
+			'drops the kept signals once Akismet answered, and keeps them after an error for a later check',
+			function ( $response, bool $dropped ): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\when( 'wp_set_comment_status' )->justReturn( true );
+				$deleted = [];
+				Functions\when( 'delete_comment_meta' )->alias(
+					static function ( $id, $key ) use ( &$deleted ): bool {
+						$deleted[] = $key;
+						return true;
+					}
+				);
+				\Akismet::$response = $response;
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( in_array( \Soderlind\Plugin\JevCommentTriage\AKISMET_META, $deleted, true ) )->toBe( $dropped );
+			}
+		)->with(
+			[
+				'ham'   => [ 'false', true ],
+				'error' => [ new WP_Error( 'http_request_failed', 'timeout' ), false ],
+			]
+		);
+
+		it(
+			'holds a comment whose submit-time check was skipped when Akismet is gone by triage time',
+			function (): void {
+				\Akismet::$api_key = '';
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\expect( 'wp_set_comment_status' )->once()->with( 10, 'hold' );
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( \Akismet::$requests )->toBe( [] );
+			}
+		);
+
+		it(
+			'saves nothing when a moderator acts while Akismet is answering',
+			function (): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\expect( 'wp_set_comment_status' )->never();
+				Functions\expect( 'add_comment_meta' )->never();
+				\Akismet::$during = static function (): void {
+					make_comment( 'Great post, thanks for sharing.', 10, 20, '1' );
+				};
+
+				process_comment( make_comment( 'Great post, thanks for sharing.' ) );
+
+				expect( \Akismet::$requests )->toHaveCount( 1 );
+			}
+		);
+
+		it(
+			'leaves the comment queued instead of starting an Akismet check past the drain deadline',
+			function (): void {
+				stub_base( '1' );
+				stub_evaluate( 'on_topic', 0.95 );
+				Functions\expect( 'wp_set_comment_status' )->never();
+				Functions\expect( 'add_comment_meta' )->never();
+				$stats = [
+					'lookups' => 0,
+					'hits'    => 0,
+					'agreed'  => 0,
+				];
+
+				process_chunk(
+					[
+						'post_title'   => 'A useful post',
+						'post_content' => 'Detailed post content.',
+					],
+					[ comment_item( make_comment( 'Great post, thanks for sharing.' ) ) ],
+					$stats,
+					new Assessment( static fn( array $state, array $questions ) => \AiProviderForJev\evaluate( $state, $questions ) ),
+					time() - 1
+				);
 
 				expect( \Akismet::$requests )->toBe( [] );
 			}

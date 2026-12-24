@@ -4,7 +4,7 @@
  * Description: Uses AI Provider for Jev to judge pending comments, and bbPress topics and replies, for relevance, spam, and abuse, and acts only on confident answers.
  * Requires Plugins: ai-provider-for-jev
  * Requires PHP: 8.3
- * Version: 2.4.2
+ * Version: 2.5.0
  * License: GPL-2.0-or-later
  * Text Domain: jev-comment-triage
  * Domain Path: /languages
@@ -89,7 +89,8 @@ add_action( 'comment_post', __NAMESPACE__ . '\\enqueue', 10, 3 );
 // Jev judges spam first: skip Akismet's submit-time check for comments Jev holds, and ask Akismet after Jev.
 add_filter( 'preprocess_comment', __NAMESPACE__ . '\\defer_akismet', 0 );
 add_filter( 'preprocess_comment', __NAMESPACE__ . '\\restore_akismet', 2 );
-add_action( 'comment_post', __NAMESPACE__ . '\\store_akismet_context', 10, 2 );
+// Before enqueue(), which may start a drain right away.
+add_action( 'comment_post', __NAMESPACE__ . '\\store_akismet_context', 9, 2 );
 add_filter( 'akismet_request_args', __NAMESPACE__ . '\\add_akismet_context', PHP_INT_MAX, 2 );
 // Triage edited comments again; the filter sees the status about to be saved.
 add_filter( 'wp_update_comment_data', __NAMESPACE__ . '\\hold_edited_comment', PHP_INT_MAX, 2 );
