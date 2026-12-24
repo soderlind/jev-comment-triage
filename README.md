@@ -120,9 +120,14 @@ Jev checks comments for spam first and Akismet checks the rest:
   stored with the comment until the drain.
 - **After Jev's verdict**, a comment Jev did not mark as spam is sent to Akismet
   with those signals. If Akismet says spam, the comment is marked as spam.
-  Otherwise Jev's decision stands. If Akismet cannot answer, a comment Jev
-  would approve is held instead. If Jev fails three times, Akismet still checks
-  the held comment. The stored signals are deleted after the check.
+  Otherwise Jev's decision stands. If Akismet cannot answer, or is no longer
+  active, a comment Jev would approve is held instead. If Jev fails three
+  times, Akismet still checks the held comment. The stored signals are deleted
+  once Akismet has answered and the decision is saved; after an error they are
+  kept, so the next triage (an edit or Retry Jev) asks Akismet again.
+- A drain starts no Akismet check close to its lock's expiry; those comments
+  stay queued for the next drain. If a moderator or an edit changes the comment
+  while Akismet answers, the answer is discarded.
 - Akismet's own history and result are recorded, so its comment screens show
   the check. The **Jev** column shows *spam (Akismet)* when Akismet decided.
 - Comments Jev does not hold (pingbacks, trackbacks, comments from moderators,
