@@ -2,25 +2,25 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Jev Comment Triage 2.4.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jev-comment-triage\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-29T09:37:03+00:00\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"POT-Creation-Date: 2026-12-24T14:13:49+00:00\n"
+"Project-Id-Version: Jev Comment Triage 2.4.2\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jev-comment-triage\n"
 "X-Domain: jev-comment-triage\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: jev-comment-triage.php
+#: jev-comment-triage.php:3
 msgid "Jev Comment Triage"
 msgstr ""
 
 #. Description of the plugin
-#: jev-comment-triage.php
+#: jev-comment-triage.php:4
 msgid "Uses AI Provider for Jev to judge pending comments, and bbPress topics and replies, for relevance, spam, and abuse, and acts only on confident answers."
 msgstr ""
 
@@ -29,87 +29,182 @@ msgid "Jev"
 msgstr ""
 
 #. translators: %d: number of attempts.
-#: includes/admin.php:57
+#: includes/admin.php:62
 #, php-format
 msgid "Jev failed after %d attempt"
 msgid_plural "Jev failed after %d attempts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin.php:173
-#: includes/admin.php:231
+#: includes/admin.php:255
+msgid "Analyze with Jev"
+msgstr ""
+
+#: includes/admin.php:273
+#: includes/admin.php:331
 msgid "Retry Jev"
 msgstr ""
 
-#: includes/admin.php:313
+#: includes/admin.php:413
 msgid "Invalid item."
 msgstr ""
 
-#: includes/admin.php:319
+#: includes/admin.php:419
 msgid "Sorry, you are not allowed to moderate this item."
 msgstr ""
 
-#: includes/admin.php:342
+#: includes/admin.php:453
+msgid "Comment not found."
+msgstr ""
+
+#: includes/admin.php:456
+msgid "Sorry, you are not allowed to moderate this comment."
+msgstr ""
+
+#: includes/admin.php:459
+msgid "This comment cannot be analyzed with Jev."
+msgstr ""
+
+#: includes/admin.php:472
+#: includes/admin.php:497
+msgid "Invalid comment."
+msgstr ""
+
+#: includes/admin.php:512
+msgid "The analysis preview could not be saved. Please try again."
+msgstr ""
+
+#: includes/admin.php:564
+msgid "Jev preview failed:"
+msgstr ""
+
+#: includes/admin.php:575
+msgid "On-topic"
+msgstr ""
+
+#: includes/admin.php:576
+msgid "Off-topic"
+msgstr ""
+
+#: includes/admin.php:577
+msgid "Unclear"
+msgstr ""
+
+#: includes/admin.php:580
+#: includes/admin.php:591
+msgid "Spam"
+msgstr ""
+
+#: includes/admin.php:581
+msgid "Approve"
+msgstr ""
+
+#: includes/admin.php:582
+msgid "Hold"
+msgstr ""
+
+#: includes/admin.php:587
+msgid "Relevance"
+msgstr ""
+
+#: includes/admin.php:589
+msgid "Relevance confidence"
+msgstr ""
+
+#: includes/admin.php:591
+msgid "Spam probability"
+msgstr ""
+
+#: includes/admin.php:592
+msgid "Abuse"
+msgstr ""
+
+#: includes/admin.php:592
+msgid "Abuse probability"
+msgstr ""
+
+#. translators: %s: suggested moderation outcome.
+#: includes/admin.php:607
+#, php-format
+msgid "Jev preview, not saved. Suggests: %s"
+msgstr ""
+
+#: includes/admin.php:630
+msgid "Analyzing…"
+msgstr ""
+
+#: includes/admin.php:631
+msgid "The request failed. Please try again."
+msgstr ""
+
+#: includes/admin.php:688
 msgid "Nothing was queued for Jev. Only held items that Jev failed on can be retried."
 msgstr ""
 
-#. translators: %d: number of queued items.
-#: includes/admin.php:344
+#: includes/admin.php:690
 #, php-format
 msgid "%d item queued for Jev."
 msgid_plural "%d items queued for Jev."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin.php:372
+#: includes/admin.php:719
 msgid "spam"
 msgstr ""
 
-#: includes/admin.php:373
+#: includes/admin.php:720
 msgid "approved"
 msgstr ""
 
-#: includes/admin.php:374
+#: includes/admin.php:721
 msgid "held"
 msgstr ""
 
-#: includes/admin.php:380
+#: includes/admin.php:725
+msgid "spam (Akismet)"
+msgstr ""
+
+#: includes/admin.php:726
+msgid "held (Akismet unavailable)"
+msgstr ""
+
+#: includes/admin.php:732
 msgid "Earlier version"
 msgstr ""
 
-#: includes/admin.php:386
+#: includes/admin.php:738
 msgid "Too short to judge"
 msgstr ""
 
 #. translators: %s: spam probability, e.g. 0.99.
-#: includes/admin.php:392
+#: includes/admin.php:744
 #, php-format
 msgid "Known spam text (cached) · spam %s"
 msgstr ""
 
-#: includes/admin.php:398
+#: includes/admin.php:750
 msgid "on-topic"
 msgstr ""
 
-#: includes/admin.php:399
+#: includes/admin.php:751
 msgid "off-topic"
 msgstr ""
 
-#: includes/admin.php:400
+#: includes/admin.php:752
 msgid "unclear"
 msgstr ""
 
 #. translators: 1: relevance label, 2: relevance confidence, 3: spam probability, 4: abuse probability.
-#: includes/admin.php:406
+#: includes/admin.php:758
 #, php-format
 msgid "%1$s %2$s · spam %3$s · abuse %4$s"
 msgstr ""
 
-#: includes/admin.php:422
-msgid "When you submit or edit a comment, forum topic, or forum reply, its text and the related post, forum, or topic content — and, unless the site disables it, your name, email address, and website — are sent to the TypeSafe (Jev) service to check it for relevance, spam, and abuse before it is published."
+#: includes/admin.php:774
+msgid "When you submit or edit a comment, forum topic, or forum reply, or a moderator manually analyzes an existing comment, its text and the related post, forum, or topic content — and, unless the site disables it, your name, email address, and website — are sent to the TypeSafe (Jev) service to check it for relevance, spam, and abuse."
 msgstr ""
 
-#: includes/admin.php:441
+#: includes/admin.php:793
 msgid "Jev Comment Triage: WP-Cron is disabled (DISABLE_WP_CRON). Make sure a system cron runs wp-cron.php, or deferred comments and forum posts will not be triaged."
 msgstr ""
 

@@ -10,6 +10,8 @@ declare( strict_types=1 );
 use Brain\Monkey\Functions;
 
 use function Soderlind\Plugin\JevCommentTriage\defer;
+use function Soderlind\Plugin\JevCommentTriage\defer_akismet;
+use function Soderlind\Plugin\JevCommentTriage\store_akismet_context;
 use function Soderlind\Plugin\JevCommentTriage\ensure_ai_comment_analysis_category;
 use function Soderlind\Plugin\JevCommentTriage\yield_ai_moderation;
 
@@ -186,5 +188,104 @@ it(
 			->toBe( $null_category )
 			->and( ensure_ai_comment_analysis_category( $args, 'ai/other-ability' ) )
 			->toBe( $args );
+	}
+);
+
+describe(
+	'Akismet on submit',
+	function (): void {
+		beforeEach(
+			function (): void {
+				\Akismet::$api_key = 'test-key';
+				Functions\when( 'has_filter' )->justReturn( 1 );
+				Functions\when( 'get_option' )->justReturn( 'inactive' );
+				Functions\when( 'sanitize_text_field' )->returnArg();
+				$_POST   = [
+					'ak_js'   => '1712345678',
+					'comment' => 'hello',
+				];
+				$_SERVER = [
+					'HTTP_USER_AGENT' => 'Mozilla/5.0',
+					'HTTP_COOKIE'     => 'wordpress_logged_in=secret',
+					'REQUEST_URI'     => '/wp-comments-post.php',
+				];
+			}
+		);
+
+		afterEach(
+			function (): void {
+				$_POST   = [];
+				$_SERVER = [];
+			}
+		);
+
+		it(
+			'skips Akismet for a comment Jev holds and keeps its request signals with the comment',
+			function (): void {
+				Functions\expect( 'remove_filter' )->once()->with( 'preprocess_comment', [ 'Akismet', 'auto_check_comment' ], 1 );
+				$context = null;
+				Functions\when( 'add_comment_meta' )->alias(
+					static function ( $id, $key, $value ) use ( &$context ): bool {
+						$context = $value;
+						return true;
+					}
+				);
+
+				defer_akismet(
+					[
+						'user_id'         => 0,
+						'comment_type'    => 'comment',
+						'comment_post_ID' => 1,
+					]
+				);
+				store_akismet_context( 10, '0' );
+
+				expect( $context )->toMatchArray(
+					[
+						'user_ip'     => '203.0.113.7',
+						'user_agent'  => 'Mozilla/5.0',
+						'POST_ak_js'  => '1712345678',
+						'REQUEST_URI' => '/wp-comments-post.php',
+					]
+				)
+					->and( $context )->not->toHaveKey( 'HTTP_COOKIE' )
+					->and( $context )->not->toHaveKey( 'POST_comment' );
+			}
+		);
+
+		it(
+			'leaves Akismet on submit for comments Jev does not hold',
+			function ( array $commentdata ): void {
+				Functions\when( 'user_can' )->justReturn( true );
+				Functions\expect( 'remove_filter' )->never();
+
+				defer_akismet( $commentdata );
+			}
+		)->with(
+			[
+				'pingback'       => [ [ 'comment_type' => 'pingback' ] ],
+				'trusted author' => [
+					[
+						'comment_type' => 'comment',
+						'user_id'      => 3,
+					],
+				],
+			]
+		);
+
+		it(
+			'leaves Akismet on submit when the hand-off is turned off',
+			function (): void {
+				Functions\when( 'apply_filters' )->alias( static fn( string $hook, $value = null ) => 'jct_akismet_after_jev' === $hook ? false : $value );
+				Functions\expect( 'remove_filter' )->never();
+
+				defer_akismet(
+					[
+						'user_id'      => 0,
+						'comment_type' => 'comment',
+					]
+				);
+			}
+		);
 	}
 );

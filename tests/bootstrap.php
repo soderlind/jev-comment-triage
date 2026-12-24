@@ -108,6 +108,60 @@ namespace {
 			return $thing instanceof \WP_Error;
 		}
 	}
+
+	if ( ! class_exists( 'Akismet' ) ) {
+		/** Akismet stand-in; inactive until a test sets an API key. */
+		class Akismet {
+			public static string $api_key = '';
+
+			/** @var string|\WP_Error */
+			public static string|\WP_Error $response = 'false';
+
+			/** @var list<array<string, mixed>> */
+			public static array $requests = [];
+
+			/** @var list<string> */
+			public static array $history = [];
+
+			/** Runs while a check is in flight, to simulate changes made meanwhile. */
+			public static ?\Closure $during = null;
+
+			public static function reset(): void {
+				self::$api_key  = '';
+				self::$response = 'false';
+				self::$requests = [];
+				self::$history  = [];
+				self::$during   = null;
+			}
+
+			public static function get_api_key(): string {
+				return self::$api_key;
+			}
+
+			public static function get_ip_address(): string {
+				return '203.0.113.7';
+			}
+
+			public static function check_db_comment( $id, $recheck_reason = 'recheck_queue' ) {
+				$args = [
+					'comment_ID'     => $id,
+					'referrer'       => '',
+					'recheck_reason' => $recheck_reason,
+				];
+				// What the real filter chain does: the plugin's add_akismet_context() runs on akismet_request_args.
+				self::$requests[] = \Soderlind\Plugin\JevCommentTriage\add_akismet_context( $args, 'comment-check' );
+				if ( null !== self::$during ) {
+					( self::$during )();
+				}
+
+				return self::$response;
+			}
+
+			public static function update_comment_history( $comment_id, $message, $event = null, $meta = null ): void {
+				self::$history[] = (string) $event;
+			}
+		}
+	}
 }
 
 namespace AiProviderForJev\Settings {

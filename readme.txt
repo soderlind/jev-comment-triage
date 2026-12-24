@@ -3,7 +3,7 @@ Contributors: PerS
 Requires at least: 6.8
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 2.4.2
+Stable tag: 2.5.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Tags: comments, moderation, spam, bbpress, anti-spam
@@ -63,11 +63,19 @@ Yes. It depends on the **AI Provider for Jev** plugin (declared via the `Require
 
 No. It remembers WordPress's own decision and only downgrades to spam or hold. Clean comments are published only if the site would have approved them anyway.
 
+= Does it work with Akismet? =
+
+Yes. Jev checks comments for spam first, and Akismet checks the ones Jev did not mark as spam, using the visitor details kept from the submit request. If Akismet says spam, the comment is marked as spam. Return false from the `jct_akismet_after_jev` filter to let Akismet check every comment on submit instead.
+
 = What happens if the API is unavailable? =
 
 The comment stays pending (never auto-published) and is retried on later drain ticks; after a few failed attempts it is left held for a human.
 
 == Changelog ==
+
+= 2.5.0 =
+* With Akismet active, Jev now checks comments for spam first and Akismet checks the ones Jev did not mark as spam, using the visitor details kept from the submit request. Akismet's spam verdict wins. If Akismet cannot answer or is no longer active, a comment Jev would approve is held. Opt out with the `jct_akismet_after_jev` filter.
+* The Jev column shows "spam (Akismet)" when Akismet decided.
 
 = 2.4.2 =
 * Moderators can choose Analyze with Jev on an approved or held comment. Jev's scores appear in the comment's Jev column without reloading the page. Nothing is saved, and the comment's status does not change.

@@ -11,7 +11,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 wp_clear_scheduled_hook( 'jct_drain' );
 
-foreach ( [ '_jev_triage', '_jct_pending', '_jct_attempts', '_jct_base' ] as $meta_key ) {
+foreach ( [ '_jev_triage', '_jct_pending', '_jct_attempts', '_jct_base', '_jct_akismet' ] as $meta_key ) {
 	delete_metadata( 'comment', 0, $meta_key, '', true );
 	delete_metadata( 'post', 0, $meta_key, '', true );
 }

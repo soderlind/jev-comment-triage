@@ -93,14 +93,23 @@ function process_items( array $items, ?Assessment $assessment = null, int $deadl
 		];
 
 		foreach ( array_chunk( $group, $per_request ) as $chunk ) {
-			if ( $deadline > 0 && time() >= $deadline ) {
+			if ( out_of_time( $deadline ) ) {
 				break 2;
 			}
-			process_chunk( $postdata, $chunk, $stats, $assessment );
+			process_chunk( $postdata, $chunk, $stats, $assessment, $deadline );
 		}
 	}
 
 	record_cache_stats( $stats );
+}
+
+/**
+ * Whether the drain is past the time after which it starts no new external request.
+ *
+ * @param int $deadline Unix time; 0 for none.
+ */
+function out_of_time( int $deadline ): bool {
+	return $deadline > 0 && time() >= $deadline;
 }
 
 /**
@@ -110,8 +119,9 @@ function process_items( array $items, ?Assessment $assessment = null, int $deadl
  * @param array<int, array<string, mixed>> $chunk      Items of one source sharing one context.
  * @param array<string, int>               $stats      Cache counters.
  * @param Assessment                       $assessment Assessment module.
+ * @param int                              $deadline   Unix time after which no Akismet check starts; 0 for none.
  */
-function process_chunk( array $postdata, array $chunk, array &$stats, Assessment $assessment ): void {
+function process_chunk( array $postdata, array $chunk, array &$stats, Assessment $assessment, int $deadline = 0 ): void {
 	$use_cache = (bool) apply_filters( 'jct_spam_cache', false );
 	$min_words = max( 0, (int) apply_filters( 'jct_min_words', 0 ) );
 	$items     = [];
@@ -143,7 +153,8 @@ function process_chunk( array $postdata, array $chunk, array &$stats, Assessment
 					'source'  => 'rule',
 					'rule'    => 'min_words',
 				],
-				$link_count
+				$link_count,
+				$deadline
 			);
 			continue;
 		}
@@ -155,7 +166,7 @@ function process_chunk( array $postdata, array $chunk, array &$stats, Assessment
 		if ( is_array( $cached ) ) {
 			++$stats['hits'];
 			if ( $use_cache ) {
-				apply_assessment( $item, $bases[ $id ], [ 'source' => 'cache' ] + $cached, $link_count );
+				apply_assessment( $item, $bases[ $id ], [ 'source' => 'cache' ] + $cached, $link_count, $deadline );
 				continue;
 			}
 			$shadowed[ $id ] = true;
@@ -182,7 +193,7 @@ function process_chunk( array $postdata, array $chunk, array &$stats, Assessment
 		$result = $results[ $id ] ?? new \WP_Error( 'jct_invalid_response', 'Jev returned no answer for this item.' );
 
 		if ( is_wp_error( $result ) ) {
-			record_failure( $byid[ $id ] );
+			record_failure( $byid[ $id ], $deadline );
 			continue;
 		}
 
@@ -202,7 +213,7 @@ function process_chunk( array $postdata, array $chunk, array &$stats, Assessment
 			);
 		}
 
-		apply_assessment( $byid[ $id ], $bases[ $id ], $result, $request['link_count'] );
+		apply_assessment( $byid[ $id ], $bases[ $id ], $result, $request['link_count'], $deadline );
 	}
 }
 
@@ -252,22 +263,43 @@ function is_stale( array $item ): bool {
  * @param string               $base       Original moderation decision.
  * @param array<string, mixed> $assessment Assessment to store.
  * @param int                  $link_count Number of links in the content.
+ * @param int                  $deadline   Unix time after which no Akismet check starts; 0 for none.
  */
-function apply_assessment( array $item, string $base, array $assessment, int $link_count ): void {
+function apply_assessment( array $item, string $base, array $assessment, int $link_count, int $deadline = 0 ): void {
 	$decision = (string) decide( $assessment, $base );
+	$akismet  = null;
 
-	add_item_meta(
-		$item,
-		META_KEY,
-		$assessment + [
-			'link_count' => $link_count,
-			'decision'   => $decision,
-		]
-	);
+	// Akismet checks what Jev did not mark as spam.
+	if ( 'spam' !== $decision && awaits_akismet( $item ) ) {
+		// Too close to the lock's expiry: leave the item queued for the next drain.
+		if ( out_of_time( $deadline ) ) {
+			return;
+		}
+
+		$akismet = akismet_verdict( (int) $item['id'] );
+
+		// The item may have been moderated, edited, or decided while Akismet answered.
+		if ( is_stale( $item ) ) {
+			return;
+		}
+
+		$decision = with_akismet( $decision, $akismet );
+	}
+
+	$stored = $assessment + [
+		'link_count' => $link_count,
+		'decision'   => $decision,
+	];
+	if ( null !== $akismet ) {
+		$stored['akismet'] = $akismet;
+	}
+
+	add_item_meta( $item, META_KEY, $stored );
 	delete_item_meta( $item, PENDING_META );
 	delete_item_meta( $item, BASE_META );
 
 	finalize( $item, $decision );
+	settle_akismet( $item, $akismet );
 
 	if ( 'comment' === $item['type'] ) {
 		do_action( 'jct_triaged', (int) $item['id'], $assessment, $decision );
@@ -279,14 +311,36 @@ function apply_assessment( array $item, string $base, array $assessment, int $li
 /**
  * Record a failed attempt and abandon processing after the retry limit.
  *
- * @param array<string, mixed> $item Triage item.
+ * @param array<string, mixed> $item     Triage item.
+ * @param int                  $deadline Unix time after which no Akismet check starts; 0 for none.
  */
-function record_failure( array $item ): void {
+function record_failure( array $item, int $deadline = 0 ): void {
 	$attempts = (int) item_meta( $item, ATTEMPTS_META ) + 1;
 	update_item_meta( $item, ATTEMPTS_META, $attempts );
-	if ( $attempts >= MAX_ATTEMPTS ) {
-		delete_item_meta( $item, PENDING_META );
+	if ( $attempts < MAX_ATTEMPTS ) {
+		return;
 	}
+
+	if ( ! awaits_akismet( $item ) ) {
+		delete_item_meta( $item, PENDING_META );
+		return;
+	}
+
+	// Jev gave up; the comment stays held unless Akismet calls it spam. Out of time, it stays queued.
+	if ( out_of_time( $deadline ) ) {
+		return;
+	}
+
+	$akismet = akismet_verdict( (int) $item['id'] );
+	if ( is_stale( $item ) ) {
+		return;
+	}
+
+	delete_item_meta( $item, PENDING_META );
+	if ( 'spam' === $akismet ) {
+		finalize( $item, 'spam' );
+	}
+	settle_akismet( $item, $akismet );
 }
 
 /**

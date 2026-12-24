@@ -721,6 +721,11 @@ function column_text( array $data ): string {
 		'0'    => __( 'held', 'jev-comment-triage' ),
 	];
 	$decision  = isset( $data['decision'] ) ? ( $decisions[ (string) $data['decision'] ] ?? (string) $data['decision'] ) : '';
+	$akismet   = [
+		'spam'  => __( 'spam (Akismet)', 'jev-comment-triage' ),
+		'error' => __( 'held (Akismet unavailable)', 'jev-comment-triage' ),
+	];
+	$decision  = $akismet[ (string) ( $data['akismet'] ?? '' ) ] ?? $decision;
 	$suffix    = '' !== $decision ? ' → ' . $decision : '';
 
 	if ( SCHEMA_VERSION !== (int) ( $data['version'] ?? 0 ) ) {

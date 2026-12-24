@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-24
+
+### Changed
+
+- With Akismet active, Jev now checks comments for spam first and Akismet checks
+  the rest. For regular comments Jev holds, Akismet's submit-time check is
+  skipped and its request signals are kept as `_jct_akismet` comment meta. After
+  Jev's verdict, comments Jev did not mark as spam are sent to Akismet with those
+  signals; Akismet's spam verdict wins, and an Akismet error (or Akismet no longer
+  being active) holds a comment Jev would approve. Opt out with the `jct_akismet_after_jev` filter.
+- The Jev column shows *spam (Akismet)* when Akismet decided.
+
 ## [2.4.2] - 2026-11-30
 
 ### Added
